@@ -3,7 +3,7 @@
 **An agentic platform for API testing and security validation, where every outbound request
 passes through a permission-checked, SSRF-guarded, audited tool layer.**
 
-B.Tech final-year project · Semester 7 · Adarsh Dwivedi (23UCS509), LNMIIT Jaipur
+B.Tech final-year project · Semester 7 ·LNMIIT Jaipur
 
 ---
 
