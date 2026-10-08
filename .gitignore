@@ -14,7 +14,7 @@ build/
 coverage/
 .nyc_output/
 
-# ── Environment — never commit a real value ───────────────────────────────────
+# ── Environment: never commit a real value ────────────────────────────────────
 # .env.example IS committed; it is the template and holds no values.
 .env
 .env.*
@@ -45,7 +45,11 @@ Thumbs.db
 *.key
 *.p12
 
-# ── Sem 6 salvage copies ──────────────────────────────────────────────────────
-# Four superseded working copies (~488 MB) kept on disk, never committed.
-# See PROGRESS.md, Phase 1.
-_archive/
+# Local editor and tool state. Never commit.
+
+# secrets, build output and local noise
+.env.local
+.next/
+
+# test and type-checker artefacts
+.turbo/

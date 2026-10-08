@@ -3,9 +3,8 @@
  *
  * docs/02_TRD.md §8: HS256, 7-day expiry, payload { sub, email }.
  *
- * Sem 6 had two different expiries — 3d in this file, 7d in server.js — and
- * signed only { email }, so nothing tied a token to a specific user document.
- * `sub` now carries the user id.
+ * One expiry, defined once. `sub` carries the user id, so a token is tied to a
+ * specific user document rather than only to an email address.
  */
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
@@ -18,7 +17,7 @@ function secret() {
   // in a mis-configured test should also fail loudly rather than sign with
   // `undefined`, which jsonwebtoken would reject with a confusing message.
   if (!env.JWT_SECRET) {
-    throw new Error('JWT_SECRET is not set — refusing to sign or verify tokens');
+    throw new Error('JWT_SECRET is not set: refusing to sign or verify tokens');
   }
   return env.JWT_SECRET;
 }

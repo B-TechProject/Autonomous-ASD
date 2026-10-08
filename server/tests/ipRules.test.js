@@ -1,5 +1,5 @@
 /**
- * IP classification — one test per blocked range (docs/02_TRD.md §7).
+ * IP classification: one test per blocked range (docs/02_TRD.md §7).
  *
  * These are pure functions with no network involved, so they run in
  * milliseconds and can be exhaustive. This file is the evidence behind the
@@ -10,7 +10,7 @@ import {
   classifyIp, isBlockedIp, isBlockedHostname, expandIpv6, extractMappedIpv4, BLOCK_REASONS,
 } from '../src/mcp/ipRules.js';
 
-describe('IPv4 — blocked ranges', () => {
+describe('IPv4: blocked ranges', () => {
   it.each([
     ['127.0.0.1', BLOCK_REASONS.LOOPBACK, 'loopback'],
     ['127.255.255.254', BLOCK_REASONS.LOOPBACK, 'loopback, upper end of /8'],
@@ -27,6 +27,12 @@ describe('IPv4 — blocked ranges', () => {
     ['100.64.0.1', BLOCK_REASONS.CARRIER_NAT, 'CGNAT'],
     ['255.255.255.255', BLOCK_REASONS.RESERVED, 'broadcast'],
     ['240.0.0.1', BLOCK_REASONS.RESERVED, 'reserved 240/4'],
+    ['192.0.0.1', BLOCK_REASONS.RESERVED, 'IETF protocol assignments 192.0.0/24'],
+    ['192.0.2.1', BLOCK_REASONS.RESERVED, 'TEST-NET-1 documentation range'],
+    ['192.88.99.1', BLOCK_REASONS.RESERVED, '6to4 relay anycast 192.88.99/24'],
+    ['198.18.0.1', BLOCK_REASONS.RESERVED, 'benchmarking 198.18/15'],
+    ['198.51.100.1', BLOCK_REASONS.RESERVED, 'TEST-NET-2 documentation range'],
+    ['203.0.113.1', BLOCK_REASONS.RESERVED, 'TEST-NET-3 documentation range'],
   ])('blocks %s (%s)', (ip, reason) => {
     const verdict = classifyIp(ip);
     expect(verdict.blocked, `${ip} must be blocked`).toBe(true);
@@ -34,7 +40,7 @@ describe('IPv4 — blocked ranges', () => {
   });
 });
 
-describe('IPv4 — public addresses must NOT be blocked', () => {
+describe('IPv4: public addresses must NOT be blocked', () => {
   it.each([
     ['8.8.8.8', 'Google DNS'],
     ['1.1.1.1', 'Cloudflare DNS'],
@@ -49,7 +55,7 @@ describe('IPv4 — public addresses must NOT be blocked', () => {
   });
 });
 
-describe('IPv6 — blocked ranges', () => {
+describe('IPv6: blocked ranges', () => {
   it.each([
     ['::1', BLOCK_REASONS.LOOPBACK, 'loopback'],
     ['::', BLOCK_REASONS.UNSPECIFIED, 'unspecified'],
@@ -69,7 +75,7 @@ describe('IPv6 — blocked ranges', () => {
   });
 });
 
-describe('IPv4-mapped IPv6 — the classic guard bypass', () => {
+describe('IPv4-mapped IPv6: the classic guard bypass', () => {
   // ::ffff:127.0.0.1 looks like IPv6 to a naive check but routes to loopback.
   it.each([
     ['::ffff:127.0.0.1', BLOCK_REASONS.LOOPBACK],
@@ -110,7 +116,7 @@ describe('IPv6 expansion', () => {
   it('rejects malformed input rather than allowing it through', () => {
     expect(expandIpv6('gggg::1')).toBeNull();
     expect(expandIpv6('1::2::3')).toBeNull();
-    // Unparseable input must fail CLOSED — blocked, not allowed.
+    // Unparseable input must fail CLOSED: blocked, not allowed.
     expect(classifyIp('not-an-ip').blocked).toBe(true);
   });
 });

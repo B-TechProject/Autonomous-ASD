@@ -5,7 +5,7 @@
  * Only a SHA-256 of the token is stored, exactly as with a password. A
  * verification token is a bearer credential: whoever holds it can prove
  * ownership of an email address. Storing it in the clear would mean a database
- * leak hands an attacker the ability to verify accounts they do not own — and a
+ * leak hands an attacker the ability to verify accounts they do not own, and a
  * project whose whole subject is API security should not keep bearer tokens in
  * plaintext.
  *

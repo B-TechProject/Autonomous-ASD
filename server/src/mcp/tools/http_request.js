@@ -1,5 +1,5 @@
 /**
- * http_request — execute one arbitrary HTTP request.
+ * http_request: execute one arbitrary HTTP request.
  *
  * docs/01_PRD.md F1. The workhorse: every other network tool is built on it,
  * and it reaches the network ONLY through fetchGuarded, so the SSRF controls

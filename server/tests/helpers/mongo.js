@@ -23,7 +23,7 @@ export async function connectTestDb() {
   if (external) {
     // Each test file runs in its own forked process (vitest pool: 'forks') and
     // gets its own database, so files cannot see each other's documents.
-    // dbName is passed as an option rather than spliced into the URI — string
+    // dbName is passed as an option rather than spliced into the URI: string
     // surgery on a connection string is how you end up connecting to "mongodb:/".
     const dbName = `agentiq_test_${process.pid}`;
     await mongoose.connect(external, { dbName, serverSelectionTimeoutMS: 15_000 });

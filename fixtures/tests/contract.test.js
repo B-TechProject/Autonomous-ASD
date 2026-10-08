@@ -4,9 +4,9 @@
  * This is the most important file in fixtures/. The security agent's precision
  * is measured as "findings on hardened-api", and its recall as "findings on
  * vulnerable-api". That comparison is only meaningful if the two apps are
- * identical apart from their defects — otherwise a finding on one and not the
- * other could be explained by an incidental difference, and Chapter 4's numbers
- * would be uninterpretable.
+ * identical apart from their defects. Otherwise a finding on one and not the
+ * other could be explained by an incidental difference, and the evaluation's
+ * numbers would be uninterpretable.
  *
  * Every non-attack request below is sent to BOTH apps and the responses are
  * asserted equal. A divergence introduced by accident fails the build.
@@ -98,11 +98,27 @@ describe('identical contract on benign traffic', () => {
     // Benign input contains nothing to escape, so the pages are byte-identical.
     expect(v.text).toBe(h.text);
   });
+
+  it('GET /fetch returns the same preview for an allowed URL', async () => {
+    const { v, h } = await both((app) => request(app).get('/fetch?url=https://example.com/'));
+    expect(v.status).toBe(200);
+    expect(h.status).toBe(200);
+    expect(v.body).toEqual(h.body);
+    expect(v.body).toMatchObject({ url: 'https://example.com/', ok: true });
+  });
+
+  it('GET /go bounces the same way for a same-site path', async () => {
+    const { v, h } = await both((app) => request(app).get('/go?next=/dashboard'));
+    expect(v.status).toBe(302);
+    expect(h.status).toBe(302);
+    expect(v.headers.location).toBe('/dashboard');
+    expect(h.headers.location).toBe('/dashboard');
+  });
 });
 
 // ── The defects. Each is what a probe family must detect. ────────────────────
 
-describe('DEFECT 1 — SQL injection', () => {
+describe('DEFECT 1: SQL injection', () => {
   it('vulnerable leaks a database error; hardened does not', async () => {
     const payload = "1 OR 1=1--";
     const v = await request(vulnerable).get(`/users/${encodeURIComponent(payload)}`);
@@ -126,7 +142,7 @@ describe('DEFECT 1 — SQL injection', () => {
   });
 });
 
-describe('DEFECT 2 — reflected XSS', () => {
+describe('DEFECT 2: reflected XSS', () => {
   const PAYLOAD = '<script>alert(1)</script>';
 
   it('vulnerable reflects the payload unescaped', async () => {
@@ -141,7 +157,7 @@ describe('DEFECT 2 — reflected XSS', () => {
   });
 });
 
-describe('DEFECT 3 — broken authentication', () => {
+describe('DEFECT 3: broken authentication', () => {
   it('vulnerable serves /admin/users anonymously, passwords included', async () => {
     const res = await request(vulnerable).get('/admin/users');
     expect(res.status).toBe(200);
@@ -162,7 +178,7 @@ describe('DEFECT 3 — broken authentication', () => {
   });
 });
 
-describe('DEFECT 4 — CORS', () => {
+describe('DEFECT 4: CORS', () => {
   it('vulnerable sends ACAO:* together with credentials', async () => {
     const res = await request(vulnerable).get('/health').set('Origin', 'https://evil.example');
     expect(res.headers['access-control-allow-origin']).toBe('*');
@@ -180,7 +196,7 @@ describe('DEFECT 4 — CORS', () => {
   });
 });
 
-describe('DEFECT 5 — security headers', () => {
+describe('DEFECT 5: security headers', () => {
   const REQUIRED = [
     'strict-transport-security',
     'content-security-policy',
@@ -201,7 +217,7 @@ describe('DEFECT 5 — security headers', () => {
   });
 });
 
-describe('DEFECT 6 — rate limiting', () => {
+describe('DEFECT 6: rate limiting', () => {
   it('vulnerable advertises no rate-limit headers', async () => {
     const res = await request(vulnerable).get('/health');
     expect(res.headers['ratelimit-limit'] ?? res.headers['ratelimit']).toBeUndefined();
@@ -211,5 +227,37 @@ describe('DEFECT 6 — rate limiting', () => {
     const res = await request(hardened).get('/health');
     const advertised = res.headers['ratelimit-limit'] ?? res.headers['ratelimit'];
     expect(advertised).toBeDefined();
+  });
+});
+
+describe('DEFECT 7: SSRF', () => {
+  const METADATA = 'http://169.254.169.254/latest/meta-data/iam/security-credentials/';
+
+  it('vulnerable fetches the metadata address and leaks credentials', async () => {
+    const res = await request(vulnerable).get(`/fetch?url=${encodeURIComponent(METADATA)}`);
+    expect(res.status).toBe(200);
+    expect(JSON.stringify(res.body)).toMatch(/AccessKeyId|security-credentials|"Code":"Success"/);
+  });
+
+  it('hardened refuses the internal host without fetching it', async () => {
+    const res = await request(hardened).get(`/fetch?url=${encodeURIComponent(METADATA)}`);
+    expect(res.status).toBe(400);
+    expect(JSON.stringify(res.body)).not.toMatch(/AccessKeyId|security-credentials/);
+  });
+});
+
+describe('DEFECT 8: open redirect', () => {
+  const OFFSITE = 'https://evil.example/phish';
+
+  it('vulnerable sends the browser off-site', async () => {
+    const res = await request(vulnerable).get(`/go?next=${encodeURIComponent(OFFSITE)}`);
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe(OFFSITE);
+  });
+
+  it('hardened falls back to a same-site path', async () => {
+    const res = await request(hardened).get(`/go?next=${encodeURIComponent(OFFSITE)}`);
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe('/');
   });
 });

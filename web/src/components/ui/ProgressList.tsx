@@ -6,7 +6,7 @@
  * full-page spinner in the app."
  *
  * Elapsed time is REAL. docs/04_App_UI.md §10 forbids "fake progress bars that
- * animate independently of real work" — a bar that fills while nothing happens
+ * animate independently of real work": a bar that fills while nothing happens
  * is a lie the user can feel, and it is the first thing that makes an interface
  * feel untrustworthy.
  */
@@ -67,7 +67,7 @@ export function ProgressList({ steps }: { steps: ProgressStep[] }) {
 
           <span className="min-w-0 flex-1 text-[13px] text-ink">
             {step.label}
-            <span className="sr-only"> — {STATE_LABEL[step.state]}</span>
+            <span className="sr-only">: {STATE_LABEL[step.state]}</span>
           </span>
 
           {step.detail && (
@@ -87,7 +87,7 @@ export function ProgressList({ steps }: { steps: ProgressStep[] }) {
  * Maps a run's persisted state history onto the five display steps.
  *
  * Derived from real state, never from a timer. A run that reached GEN_FAILED
- * shows generation FAILED and everything after it skipped — not a bar frozen
+ * shows generation FAILED and everything after it skipped, not a bar frozen
  * at 40%.
  */
 export function stepsFromRun(run: {

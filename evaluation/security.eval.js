@@ -1,11 +1,11 @@
 /**
- * MEASUREMENT 1 — security detection: precision and recall per family.
+ * MEASUREMENT 1: security detection: precision and recall per family.
  *
  * docs/01_PRD.md F10 §1.
  *
  * Every endpoint is scanned on BOTH apps with the SAME families and the SAME
  * declared intent. The apps share their routes, seed data and response shapes
- * (fixtures/shared/data.js), and a contract test asserts they stay identical —
+ * (fixtures/shared/data.js), and a contract test asserts they stay identical,
  * so a finding on one and not the other can only be explained by the defect,
  * which is the property that makes these numbers interpretable at all.
  *
@@ -13,7 +13,7 @@
  *
  *   TP  a family fires on vulnerable-api where the ground truth says it should
  *   FN  it does not fire there
- *   FP  it fires anywhere it should not — on hardened-api (ALWAYS wrong, by
+ *   FP  it fires anywhere it should not: on hardened-api (ALWAYS wrong, by
  *       construction) or on a vulnerable-api family that is not defective
  *   TN  it correctly stays silent
  *
@@ -39,7 +39,7 @@ export async function measureSecurity({ vulnerableUrl, hardenedUrl, log = () => 
         url,
         method: target.method,
         // The auth family cannot draw any conclusion without a credential to
-        // strip and tamper with — see the note in targets.js.
+        // strip and tamper with: see the note in targets.js.
         headers: target.headers ?? {},
         intendedPublic: target.intendedPublic,
         families: FAMILIES,

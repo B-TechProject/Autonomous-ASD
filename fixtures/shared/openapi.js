@@ -2,9 +2,9 @@
  * OpenAPI 3.1 specification for the fixtures.
  *
  * ONE builder produces BOTH specs, differing only in `servers` and `title`.
- * The apps serve an identical contract, so their specs must too — writing them
- * as two hand-maintained files would let them drift, and Phase 9 measures
- * spec-grounded generation against exactly this document.
+ * The apps serve an identical contract, so their specs must too: writing them
+ * as two hand-maintained files would let them drift, and the grounding
+ * ablation measures spec-grounded generation against exactly this document.
  *
  * Regenerate with:  node fixtures/shared/openapi.js
  */
@@ -47,7 +47,7 @@ export function buildSpec(variant) {
   return {
     openapi: '3.1.0',
     info: {
-      title: `AGENTIQ fixture — ${variant}-api`,
+      title: `AGENTIQ fixture: ${variant}-api`,
       version: '1.0.0',
       description:
         variant === 'vulnerable'
@@ -136,6 +136,48 @@ export function buildSpec(variant) {
               }),
             },
             401: { description: 'Unauthorized', ...json({ $ref: '#/components/schemas/Error' }) },
+          },
+        },
+      },
+      '/fetch': {
+        get: {
+          operationId: 'fetchUrlPreview',
+          summary: 'Fetch a preview of the given URL',
+          parameters: [{
+            name: 'url', in: 'query', required: true,
+            schema: { type: 'string', format: 'uri' },
+            description: 'Absolute http(s) URL to preview',
+          }],
+          responses: {
+            200: {
+              description: 'Preview of the fetched URL',
+              ...json({
+                type: 'object',
+                required: ['url', 'ok'],
+                properties: {
+                  url: { type: 'string' },
+                  ok: { type: 'boolean' },
+                  status: { type: 'integer' },
+                  contentType: { type: 'string' },
+                  title: { type: 'string' },
+                },
+              }),
+            },
+            400: { description: 'Invalid or disallowed url', ...json({ $ref: '#/components/schemas/Error' }) },
+          },
+        },
+      },
+      '/go': {
+        get: {
+          operationId: 'redirectNext',
+          summary: 'Redirect the browser to the given destination',
+          parameters: [{
+            name: 'next', in: 'query', required: false,
+            schema: { type: 'string' },
+            description: 'Where to send the browser after the bounce',
+          }],
+          responses: {
+            302: { description: 'Redirect to the destination' },
           },
         },
       },

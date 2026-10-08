@@ -2,8 +2,8 @@
  * The "verify your email" banner.
  *
  * Verification is SOFT in AGENTIQ: an unverified account can sign in and use
- * everything. That is a deliberate trade — a demo that a spam filter can lock
- * you out of is worse than one where verification is advisory — so the banner
+ * everything. That is a deliberate trade: a demo that a spam filter can lock
+ * you out of is worse than one where verification is advisory, so the banner
  * is how the requirement stays visible without being able to strand anyone.
  *
  * Deliberately NOT dismissible. A banner you can close is a banner nobody ever
@@ -40,7 +40,7 @@ export function VerifyBanner() {
       const data = await apiPost<ResendResult>('/auth/verify/resend', {});
       if (data.alreadyVerified) {
         setState('sent');
-        setNote('This address is already verified — reload to clear this banner.');
+        setNote('This address is already verified: reload to clear this banner.');
         return;
       }
       setState('sent');
@@ -48,10 +48,9 @@ export function VerifyBanner() {
        * Three outcomes, three different messages.
        *
        * "No provider configured" and "the provider refused this recipient" have
-       * different fixes, and the first version said the former for both — so a
+       * different fixes. Saying the former for both would tell a user who hit a
        * Resend free-tier 403 (which only allows the account owner as a
-       * recipient) told the user to go configure something that was already
-       * configured.
+       * recipient) to go configure something that is already configured.
        */
       if (data.emailSent) {
         setNote(`Sent to ${user.email}. Check your inbox, and your spam folder.`);
@@ -83,7 +82,7 @@ export function VerifyBanner() {
           {note ?? (
             <>
               <span className="font-medium">Your email is not verified.</span>{' '}
-              We sent a link to {user.email}. Everything still works — this is a reminder, not a lock.
+              We sent a link to {user.email}. Everything still works: this is a reminder, not a lock.
             </>
           )}
           {devUrl && (

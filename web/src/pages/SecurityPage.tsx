@@ -1,12 +1,12 @@
 /**
- * Security — docs/03_App_Flow.md B4.
+ * Security: docs/03_App_Flow.md B4.
  *
- * "Six families shown as `not yet run` / `running` / `clean` / `N findings`,
- * then findings sorted by severity."
+ * Eight families shown as `not yet run` / `running` / `clean` / `N findings`,
+ * then findings sorted by severity.
  *
  * The "intended to be public" checkbox is LOAD-BEARING and the page says so.
- * It is what stops the auth probe firing the Sem 6 false positive on every
- * public API, and you should be able to explain that in one sentence.
+ * Without it the auth probe would report every public API as having broken
+ * authentication.
  */
 import { useState } from 'react';
 import { ShieldCheck, ShieldAlert, Circle, Loader2 } from 'lucide-react';
@@ -23,6 +23,8 @@ import type { HttpMethod, RiskClass } from '@/types';
 const FAMILY_LABELS: Record<string, string> = {
   sqli: 'SQL injection',
   xss: 'Reflected XSS',
+  ssrf: 'Server-side request forgery',
+  redirect: 'Open redirect',
   auth: 'Broken authentication',
   cors: 'CORS misconfiguration',
   headers: 'Security headers',
@@ -46,7 +48,7 @@ export function SecurityPage() {
     setError(null);
     try {
       const result = await scan.mutateAsync(form);
-      // Some families were refused for want of a grant. Show the sheet — the
+      // Some families were refused for want of a grant. Show the sheet: the
       // read-only families still ran, so this is a partial result, not a failure.
       if (result.needsGrant) {
         const host = hostOf(form.url);
@@ -172,7 +174,7 @@ export function SecurityPage() {
               <div>
                 <h3 className="t-h3">{result.summary.familiesRun} checks run, no indicators found</h3>
                 <p className="t-small mt-1 text-ink">
-                  This is not a guarantee of security — see{' '}
+                  This is not a guarantee of security. See{' '}
                   <a href="/about" className="font-medium text-accent hover:underline">About</a>{' '}
                   for what is and is not covered.
                 </p>

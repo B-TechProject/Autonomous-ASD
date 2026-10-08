@@ -1,9 +1,9 @@
 /**
- * Audit Log — docs/03_App_Flow.md B6.
+ * Audit Log: docs/03_App_Flow.md B6.
  *
  * "Reverse-chronological invocations: timestamp, tool, risk class, target host,
  * outcome chip, duration. Filter by run, tool, outcome. `blocked_ssrf` and
- * `denied` rows render in the danger tone — THOSE ROWS ARE THE MOST PERSUASIVE
+ * `denied` rows render in the danger tone: THOSE ROWS ARE THE MOST PERSUASIVE
  * THING IN THE ENTIRE APP, because they prove the guard fires."
  *
  * A row here is not a log line. It is evidence that a specific action was
@@ -77,7 +77,7 @@ export function AuditLogPage() {
 
       <Alert tone="info">
         The collection is append-only. There is no update or delete route
-        anywhere in the API — a recorded invocation cannot later be changed.
+        anywhere in the API: a recorded invocation cannot later be changed.
       </Alert>
 
       {isLoading && <Card className="p-4"><SkeletonRows rows={8} /></Card>}
@@ -137,7 +137,7 @@ export function AuditLogPage() {
                     <td className="t-mono px-4 text-[12.5px] text-ink">{e.tool}</td>
                     <td className="px-4"><RiskChip riskClass={e.riskClass} /></td>
                     <td className="t-mono px-4 text-[12.5px] text-ink-muted">
-                      {e.targetHost ?? '—'}
+                      {e.targetHost ?? 'n/a'}
                     </td>
                     <td className="px-4">
                       <Chip className={OUTCOME_STYLE[e.outcome]}>{e.outcome}</Chip>

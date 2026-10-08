@@ -1,342 +1,326 @@
-# 01 — What you are building, and why
+# 01 · Product requirements
 
-### AgentIQ — AI-Driven Agentic Platform for Autonomous API Testing, Security Validation & Deployment Assistance
+### AGENTIQ: an agentic platform for API testing, security validation and deployment assistance
 
-**Program:** B.Tech CSE Final Year Project (BTP), LNMIIT Jaipur · Semester 7, Aug–Dec 2026
-**Team:** Adarsh Dwivedi (23UCS509), Aditya Gupta (23UCS513), Hiitesh Gour (23UCS590)
-**Supervisor:** Dr. Rukhsar Sultana, Assistant Professor, CSE
-**Repository:** `github.com/B-TechProject/AGENTIQ`
-**Status:** Sem 6 shipped a partial system. Sem 7 completes it. Read [00_SEM6_AUDIT.md](00_SEM6_AUDIT.md) first.
-
-> These docs are written *to the builder*, as instructions — not as a report.
 > **01** is what and why · **[02](02_TRD.md)** is how it is wired · **[03](03_App_Flow.md)** is
-> how it behaves · **[04](04_App_UI.md)** is how it looks. **[MASTER_PROMPT.md](../MASTER_PROMPT.md)**
-> is the order you build it in. If you are starting from zero, go to the master prompt.
+> how it behaves · **[04](04_App_UI.md)** is how it looks.
 
 ---
 
 ## 1. The one-sentence pitch
 
-You are building a tool where a developer pastes an API URL and a sentence of English, and gets
-back **executed** functional tests, a **real** OWASP-informed security scan, and a deployment
-that re-validates itself — every action taken through a permissioned, audited MCP tool layer, so
-you can always answer *"why did it do that?"*
+A developer pastes an API URL and a sentence of English, and gets back **executed** functional
+tests, a **real** OWASP-informed security scan, and a deployment that re-validates itself, with
+every action taken through a permissioned, audited MCP tool layer, so the answer to *"why did it
+do that?"* is always on record.
 
-Hold that sentence. Every feature below either serves it or gets cut.
+Every feature below either serves that sentence or is out of scope.
 
-## 2. The problem you are solving
+## 2. The problem
 
-Four things are broken, and you should be able to say all four from memory in a viva:
+Four problems, and the last one matters most:
 
 - **Fragmented tooling.** Functional testing lives in Postman, security testing in ZAP, and
   deployment verification nowhere. Three tools, three mental models, no shared context. A
   developer who wants to know "is this endpoint correct *and* safe *and* live?" runs three
   workflows and correlates the results by hand.
 - **Manual authoring cost.** Writing assertions by hand is slow and biased by whatever the
-  author happened to think of. Boundary and negative cases are exactly the ones humans skip.
-- **No semantic layer.** Existing tools operate on syntax — a URL, a schema, a payload. None of
-  them understand *intent*. "This endpoint should reject a login with a valid email but wrong
+  author happened to think of. Boundary and negative cases are exactly the ones people skip.
+- **No semantic layer.** Existing tools operate on syntax: a URL, a schema, a payload. None of
+  them understand *intent*. "This endpoint should reject a login with a valid email but the wrong
   password" is not expressible in Postman without writing the test yourself.
-- **Unaccountable automation.** The moment you let an LLM take actions against a live endpoint,
-  you have created a machine that fires HTTP requests on someone's behalf. If there is no
-  permission model and no audit trail, that is not a testing tool — it is a liability. Most
-  LLM-agent demos ignore this entirely.
+- **Unaccountable automation.** The moment an LLM takes actions against a live endpoint, you
+  have a machine that fires HTTP requests on someone's behalf. Without a permission model and an
+  audit trail, that is not a testing tool, it is a liability. Most LLM-agent demos ignore this
+  entirely.
 
-That last point is the one that makes this a project rather than a wrapper. **The contribution
-is not "an LLM writes tests." It is "an LLM takes actions through a schema-validated,
-permission-gated, fully audited tool layer, and the whole trace is reconstructable."**
+The last point is what separates this from a wrapper. **The core idea is not "an LLM writes
+tests". It is "an LLM takes actions through a schema-validated, permission-gated, fully audited
+tool layer, and the whole trace can be reconstructed."**
 
-## 3. Where the project actually stands
+## 3. How it works
 
-Be precise about this internally, even though the outward framing is *refinement*.
+A user describes an endpoint: a URL and a sentence of intent, or an operation picked from an
+imported OpenAPI specification. The **Testing Agent** asks an LLM for test cases, validates them
+against a schema, and executes each one through the `run_test_case` tool. The **Security Agent**
+runs eight probe families through their own tools (six in the first release; SSRF and open redirect came later). The **Deployment Agent** deploys a repository
+to Render and then points the other two agents at the URL that went live.
 
-| Area | Sem 6 | Sem 7 target |
-|---|---|---|
-| Testing Agent | Single LLM call → status-code assertion only | Multi-assertion, spec-grounded, retry-aware |
-| Security Agent | 3 probes; **sends no payload when driven from the UI** | 6 probe families, OWASP-mapped, FP-controlled |
-| MCP layer | A UI badge reading "MCP Powered" | Real MCP server, 8 tools, permissions, audit |
-| OpenAPI ingestion | None | Spec import → grounded generation |
-| Deployment Agent | Mock form, "Coming Soon" | Real Render deploy + post-deploy re-validation |
-| Dashboard | Hardcoded literals (`2,847`, `142ms`) | Live Mongo aggregates |
-| Evaluation | 5 GETs against jsonplaceholder | Mutation-based benchmark, reported honestly |
-| Auth, persistence, history | Working | Keep, harden |
-
-**Sem 6 delivered ~25–30% of the proposal.** That is a normal first-semester outcome. The job
-now is to close it, not to relitigate it.
+Every tool call passes through the same chain: schema validation, a permission check against
+the user's grants, the SSRF egress guard, and an append-only audit record. Assertions are judged
+deterministically by code, never by the model.
 
 ## 4. Goals
 
-1. Ship a **real MCP tool layer** — every agent action goes through a registered tool with a
-   declared input/output schema, a permission check, and an audit record. No exceptions, no
-   side channels.
-2. Make the **Security Agent actually fire payloads**, map findings to OWASP API Security Top 10
-   (2023), and control false positives well enough to publish a measured FP rate.
-3. Ground test generation in **OpenAPI specifications** when one is available, falling back to
+1. A **real MCP tool layer**. Every agent action goes through a registered tool with a declared
+   input and output schema, a permission check and an audit record. No exceptions, no side
+   channels.
+2. A **Security Agent that actually fires payloads**, maps findings to the OWASP API Security Top
+   10 (2023), and controls false positives well enough to publish a measured false-positive rate.
+3. Test generation **grounded in OpenAPI specifications** when one is available, falling back to
    description-driven generation when it is not.
-4. Ship a **Deployment Agent** that genuinely deploys to Render and re-runs the Testing and
-   Security agents against the live URL.
-5. Replace every mock in the UI with **real data**, on a light, professional interface.
-6. Produce an **honest evaluation chapter** — a measured number, not a demo screenshot.
-7. Make the repository **clone-and-run** on macOS, Linux and Windows with no code edits.
+4. A **Deployment Agent** that genuinely deploys to Render and re-runs the Testing and Security
+   agents against the live URL.
+5. **Only real data** in the UI, on a light, professional interface.
+6. An **honest, reproducible evaluation**: a measured number, not a demo screenshot.
+7. A repository that is **clone-and-run** on macOS, Linux and Windows with no code edits.
 
-### Non-goals — say no to these, explicitly, in the report
+### Non-goals
 
-Writing these down is what keeps the semester survivable:
-
-- **Fine-tuning any model.** Listed in Sem 6 future work. Cut. No GPU budget, no corpus, no time.
-- **Browser extension for traffic capture.** Cut. Interesting, orthogonal, a whole project.
-- **Graph-based stateful test orchestration** (login → token → protected call chains). Cut, with
-  one exception: a single-hop auth token handoff is in scope because auth probes need it.
-- **A vector database or embedding-based RAG.** You are doing *specification retrieval*, which is
-  the honest form of the retrieval claim. Do not add pgvector to satisfy a word in an abstract.
+- **Model fine-tuning.** Grounding generation in the API's own specification does the job
+  without a training corpus.
+- **A browser extension for traffic capture.** A separate product.
+- **Graph-based stateful test orchestration** (login, then token, then protected-call chains),
+  with one exception: a single-hop auth token handoff is in scope, because the auth probe needs
+  it.
+- **A vector database or embedding-based RAG.** Retrieval here means the endpoint's own
+  specification. A vector store adds infrastructure the problem does not need.
 - **Destructive security testing.** No DELETE against arbitrary hosts, no data exfiltration, no
   actual exploitation. Detection only. This is a hard ethical boundary, not a preference.
 - **Native mobile apps.** Responsive web only.
-- **Multi-user teams, orgs, RBAC.** One user owns their runs. That is enough.
+- **Multi-user teams, organisations and RBAC.** One user owns their runs.
 
 ## 5. Who uses it
 
 | Persona | What they want | What they get |
 |---|---|---|
-| **Backend developer** (primary) | "Did I break the contract?" in under a minute | Paste URL + intent → executed tests with real assertions |
-| **Student / solo dev** (primary) | Security awareness without learning ZAP | Six probe families with plain-English findings and remediation |
-| **Evaluator / examiner** (critical) | Evidence the claims are true | Audit log, tool registry page, evaluation numbers, one-command setup |
+| **Backend developer** (primary) | "Did I break the contract?" in under a minute | Paste a URL and intent, get executed tests with real assertions |
+| **Solo developer** (primary) | Security awareness without learning ZAP | Eight probe families with plain-English findings and remediation |
+| **Reviewer or security lead** | Evidence that the claims are true | Audit log, Tool Registry page, evaluation numbers, one-command setup |
 
-That third persona is not a joke. **Design for the examiner.** If a claim in the report cannot be
-demonstrated in one click from the running app, either build the click or delete the claim.
+**Design for the reviewer.** If a claim about the product cannot be demonstrated in one click
+from the running app, either build the click or drop the claim.
 
 ## 6. Features
 
-Priorities: **P0** must ship or the project fails · **P1** should ship · **P2** only if time remains.
+Priorities: **P0** is core to the product · **P1** is important but separable.
 
 ---
 
-### F1 · MCP Tool Layer — P0, the headline
+### F1 · MCP tool layer: P0
 
-The single most important feature. Everything else routes through it.
+The most important feature. Everything else routes through it.
 
-An MCP server exposes the platform's capabilities as **registered tools**. Agents never call
-`axios` directly; they call a tool. Each tool declares a Zod input schema and an output schema.
-Every invocation is permission-checked and written to an audit collection.
+An MCP server exposes the platform's capabilities as **registered tools**. Agents never call an
+HTTP client directly; they call a tool. Each tool declares a Zod input schema and an output
+schema. Every invocation is permission-checked and written to an audit collection.
 
-**Tools to register:**
+**Registered tools:**
 
 | Tool | Purpose | Risk class |
 |---|---|---|
-| `http_request` | Execute one arbitrary HTTP request, return status/headers/body/timing | `network.read` |
+| `http_request` | Execute one arbitrary HTTP request, return status, headers, body and timing | `network.read` |
 | `run_test_case` | Execute a test case and evaluate its assertions | `network.read` |
-| `probe_sqli` | Inject SQLi indicator payloads, fingerprint DB errors | `network.probe` |
-| `probe_xss` | Inject reflection payload, check for unescaped echo | `network.probe` |
-| `probe_auth` | Re-request with credentials stripped, compare | `network.probe` |
-| `probe_cors` | Inspect CORS policy for permissive origin + credentials | `network.read` |
+| `probe_sqli` | Inject SQL injection indicator payloads, fingerprint database errors | `network.probe` |
+| `probe_xss` | Inject a reflection payload, check for unescaped echo | `network.probe` |
+| `probe_auth` | Re-request with credentials stripped and forged, compare | `network.probe` |
+| `probe_cors` | Inspect the CORS policy for a permissive origin with credentials | `network.read` |
 | `probe_headers` | Check HSTS, CSP, X-Content-Type-Options, X-Frame-Options | `network.read` |
 | `parse_openapi` | Parse and dereference an OpenAPI 3.x document | `local.compute` |
-| `deploy_service` | Create/trigger a Render deployment | `deploy.write` |
+| `deploy_service` | Create or trigger a Render deployment | `deploy.write` |
 
 **Acceptance criteria:**
 - `GET /api/mcp/tools` returns the live registry with full JSON Schemas, generated from the Zod
-  definitions — never hand-written, or it will drift.
+  definitions. Never hand-written, or it will drift.
 - A tool call with a malformed input is rejected by schema validation *before* any network I/O.
 - A tool in a risk class the user has not granted returns a permission error and writes a
   `denied` audit record.
 - Every invocation writes `{ runId, tool, riskClass, inputHash, outcome, durationMs, ts }`.
-- The UI has a **Tool Registry** page listing every tool, its schema, and its risk class, and an
-  **Audit Log** page showing real invocations. *These two pages are how you prove the claim.*
+- The UI has a **Tool Registry** page listing every tool, its schema and its risk class, and an
+  **Audit Log** page showing real invocations. *These two pages are how the claim gets checked.*
 
-> **Design note worth defending in the viva:** the permission grant is per-session and per-risk-class,
-> not per-tool. Asking a user to approve nine tools individually is theatre; asking them to approve
-> "this app may send probe traffic to hosts you nominate" is a real decision.
+> **Design note:** the permission grant is per session and per risk class, not per tool. Asking a
+> user to approve every tool individually is theatre; asking them to approve "this app may send
+> probe traffic to hosts you nominate" is a real decision.
 
 ---
 
-### F2 · Testing Agent — P0
+### F2 · Testing Agent: P0
 
-Natural-language intent + endpoint metadata → executable test cases → executed results.
+Natural-language intent plus endpoint metadata, turned into executable test cases, turned into
+executed results.
 
-**Upgrades over Sem 6:**
-- **Multi-assertion.** Not just status code. Support: `status`, `responseTimeUnder`, `jsonPath
-  exists`, `jsonPath equals`, `jsonPath type`, `headerPresent`, `headerEquals`, `bodyMatches`.
-  Sem 6's status-only assertions are why its pass rate was meaningless.
+- **Multi-assertion.** Not just the status code. Supported: `status`, `responseTimeUnder`,
+  `jsonPath exists`, `jsonPath equals`, `jsonPath type`, `headerPresent`, `headerEquals`,
+  `bodyMatches`. A pass rate built on status codes alone carries almost no information.
 - **Spec-grounded when a spec exists** (see F4).
-- **Deterministic normalisation.** Keep the Sem 6 JSON-repair pipeline — it was genuinely good
-  work — but remove the `GET + expected 400 → 200` rewrite. That rule inflated pass rates and
-  cannot be defended.
-- **Structured output.** Use the provider's JSON mode; validate against a Zod schema; discard
-  unrecoverable cases and *report the discard count* rather than hiding it.
-- **Bounded retry.** One repair attempt on invalid JSON, then fail loudly. No silent fallbacks
-  that fabricate test cases — Sem 6's hardcoded fallback array made failures look like successes.
+- **Deterministic normalisation.** Models wrap JSON in code fences, add prose before it, emit
+  trailing commas and use smart quotes; repairing that is worth doing. What is never repaired is
+  the *meaning* of an assertion: rewriting `GET` + `expected 400` into `expected 200` would
+  inflate pass rates.
+- **Structured output.** The provider's JSON mode, validated against a Zod schema. Unrecoverable
+  cases are discarded, and *the discard count is reported* rather than hidden.
+- **Bounded retry.** One repair attempt on invalid JSON, then a loud failure. No silent fallback
+  that fabricates test cases, which would make a failure look like a success.
 
 **Acceptance criteria:**
-- Given a URL, method and description, returns ≥ 4 structurally valid cases covering at least one
-  positive, one negative, and one boundary.
+- Given a URL, method and description, returns at least 4 structurally valid cases covering at
+  least one positive, one negative and one boundary case.
 - Every executed case reports expected vs actual **per assertion**, not per case.
 - Generation failure surfaces as a visible error, never as fabricated tests.
-- Discarded/malformed case count is shown in the run summary.
+- The discarded case count is shown in the run summary.
 
 ---
 
-### F3 · Security Agent — P0, rebuild from scratch
+### F3 · Security Agent: P0
 
-Sem 6's version does not send payloads when driven from the UI. Do not patch it; rewrite it.
-
-**Six probe families, each mapped to OWASP API Security Top 10 (2023):**
+**Eight probe families, each mapped to the OWASP API Security Top 10 (2023).** The first release shipped the six below; SSRF and open redirect were added afterwards and are listed at the end of the table.
 
 | Probe | OWASP | Detection signal |
 |---|---|---|
-| SQL injection | API8:2023 Security Misconfiguration | DB error fingerprints (MySQL, PostgreSQL, SQLite, MSSQL, Oracle, SQLSTATE, ODBC) **or** a differential response between benign and payload requests |
-| Reflected XSS | API8:2023 | Payload echoed unescaped in an HTML-ish response |
-| Broken authentication | API2:2023 Broken Authentication | Credentials stripped → still 2xx **and** response materially differs from an anonymous baseline |
+| SQL injection | API8:2023 Security Misconfiguration | Database error fingerprints (MySQL, PostgreSQL, SQLite, MSSQL, Oracle, SQLSTATE, ODBC) **or** a differential response between benign and payload requests |
+| Reflected XSS | API8:2023 | Payload echoed unescaped in an HTML-like response |
+| Broken authentication | API2:2023 Broken Authentication | Credentials stripped, yet still 2xx, **and** the response materially differs from an anonymous baseline |
 | CORS misconfiguration | API8:2023 | `Access-Control-Allow-Origin: *` **with** `Allow-Credentials: true`, or origin reflection |
 | Missing security headers | API8:2023 | HSTS, CSP, X-Content-Type-Options, X-Frame-Options absent |
 | Rate limiting absent | API4:2023 Unrestricted Resource Consumption | N rapid requests, all 2xx, no `429`, no `Retry-After` |
+| Server-side request forgery | API7:2023 Server-Side Request Forgery | Evidence that the server fetched an attacker-chosen URL (see `probe_ssrf`) |
+| Open redirect | API7:2023 Server-Side Request Forgery | A 3xx whose `Location` points at an injected off-site canary host |
 
 **The false-positive problem is the actual engineering here.** Two mechanisms:
 
 1. **Baseline differential.** Every probe first sends a benign request and stores the baseline
    (status, length, content-type, timing band). A finding requires a *material deviation* from
-   baseline, not an absolute condition. This is what kills Sem 6's "any 500 = SQLi" rule.
+   baseline, not an absolute condition. An endpoint that returns 500 for everything is broken,
+   not injectable.
 2. **Explicit endpoint intent.** The user declares whether the endpoint is *intended to be
-   public*. Sem 6's auth probe flagged every public API as vulnerable, which is the single most
-   visible defect in the report. A public endpoint returning 200 anonymously is **correct
-   behaviour**, and the tool must say so.
+   public*. Without that declaration an auth probe flags every public API as vulnerable. A
+   public endpoint returning 200 anonymously is **correct behaviour**, and the tool says so.
 
-**Every finding carries:** severity (critical/high/medium/low), OWASP category, the exact payload
-sent, the observed signal, a plain-English explanation, and a remediation sentence.
+**Every finding carries:** severity (critical, high, medium, low), OWASP category, the exact
+payload sent, the observed signal, a plain-English explanation and a remediation sentence.
 
-**Hard safety rules — non-negotiable:**
-- Read-only and non-destructive. Never `DELETE`, never `DROP`, never data modification beyond
+**Hard safety rules, non-negotiable:**
+- Read-only and non-destructive. Never `DELETE`, never `DROP`, never any data modification beyond
   what a single benign request causes.
-- Rate-limit outbound probe traffic (default ≤ 5 req/s per target host).
-- **Refuse private and link-local address space** — see the SSRF section in [02](02_TRD.md#ssrf).
-  A tool that fetches user-supplied URLs from a server is an SSRF engine unless you stop it.
-- Require explicit user acknowledgement before the first scan of any new host.
+- Outbound probe traffic is rate-limited (default at most 5 requests per second per host).
+- **Private and link-local address space is refused**; see the SSRF section in
+  [02](02_TRD.md#7-egress-guard-ssrf-and-why-it-matters). A tool that fetches user-supplied URLs
+  from a server is an SSRF engine unless something stops it.
+- The user explicitly acknowledges the first scan of any new host.
 
 **Acceptance criteria:**
-- Against a deliberately vulnerable fixture app (you will build one — see F10), detects SQLi, XSS,
-  auth bypass, CORS misconfiguration and missing headers.
+- Against a deliberately vulnerable fixture app (see F10), detects SQL injection, XSS, broken
+  authentication, CORS misconfiguration and missing headers.
 - Against a hardened version of the *same* app, reports **zero** findings.
-- Against five public APIs declared as "intended public", reports zero auth findings.
-- The measured false-positive rate goes in the report. A real number beats a claim.
+- Against public APIs declared "intended public", reports zero auth findings.
+- The measured false-positive rate is published in the evaluation. A real number beats a claim.
 
 ---
 
-### F4 · OpenAPI Ingestion — P0
+### F4 · OpenAPI ingestion: P0
 
-The honest form of the "retrieval-augmented" claim in the Sem 6 abstract: retrieve the endpoint's
-declared contract, and ground generation in it.
+Retrieve the endpoint's declared contract, and ground generation in it.
 
-- Import a spec by URL or file upload (OpenAPI 3.0 / 3.1, JSON or YAML).
+- Import a spec by URL or file upload (OpenAPI 3.0 or 3.1, JSON or YAML).
 - Parse, dereference `$ref`s, validate.
 - List operations; the user picks one or many.
-- Generation prompt is grounded in the operation's real parameters, request schema, response
+- The generation prompt is grounded in the operation's real parameters, request schema, response
   schemas and declared status codes.
 - Security schemes in the spec pre-populate the auth configuration.
 
 **Acceptance criteria:**
-- Handles a real-world spec (use the Petstore 3.1 spec plus one large public spec).
-- Spec-grounded generation produces assertions referencing **declared** response fields, and this
-  is measurably better than description-only generation on the F10 harness.
+- Handles a real-world spec (the Petstore 3.1 spec plus one large public spec).
+- Spec-grounded generation produces assertions referencing **declared** response fields, and
+  this is measured against description-only generation on the F10 harness.
 - Malformed spec → clear parse error naming the offending path, not a stack trace.
 
-> This is your strongest evaluation story: *the same generator, with and without spec grounding,
-> measured on the same benchmark.* That is a result, not a feature.
+> This makes for the cleanest measurement in the evaluation: *the same generator, with and
+> without spec grounding, measured on the same benchmark.*
 
 ---
 
-### F5 · Deployment Agent — P1
+### F5 · Deployment Agent: P1
 
-Sem 6 shipped a form with a "Coming Soon" badge. Make it real, or cut it honestly — do not ship
-a third mock.
+- The Render API key is read from the server environment. It is never accepted as tool input and
+  never logged.
+- Preflight: repository reachable, branch exists, build command present, required environment
+  variables declared.
+- Trigger the deploy through the Render API; poll its status.
+- **On success, automatically re-run the Testing Agent and Security Agent against the live URL**
+  and attach the results to the deployment record.
 
-- Connect a Render API key (stored encrypted, never logged).
-- Pre-flight: repo reachable, branch exists, build command present, required env vars declared.
-- Trigger deploy via the Render API; poll status.
-- **On success, automatically re-run the Testing Agent and Security Agent against the live URL** and
-  attach the results to the deployment record.
+That last bullet is the whole point. A deploy button on its own adds nothing; a deployment that
+verifies itself does.
 
-That last bullet is the whole point. A deployment that verifies itself is a genuine contribution;
-a deploy button is not.
-
-**Acceptance criteria:** one end-to-end run — repo → live URL → post-deploy test + scan → stored
-record, visible in history.
-
-**If it will not land by mid-November, cut it and say so in the report.** A well-argued
-scoped-out feature costs nothing. A third mock costs your credibility.
+**Acceptance criteria:** one end-to-end run, from repository to live URL to post-deploy test and
+scan to a stored record, visible in history.
 
 ---
 
-### F6 · Dashboard & History — P0
+### F6 · Dashboard and history: P0
 
-Every number comes from Mongo. Delete `MOCK_PULSE_DATA`, `MOCK_AGENTS`, `logRows`, the hardcoded
-`statCards`, and the `Simulation Mode` badge.
+Every number comes from MongoDB.
 
-- KPI cards: total runs, tests executed, pass rate, open findings by severity, median latency —
+- KPI cards: total runs, tests executed, pass rate, open findings by severity, median latency,
   all real aggregates over the signed-in user's runs.
-- Run pulse: passed/failed by day, last 14 days, from a real aggregation pipeline.
-- Recent activity: real runs, click through to detail.
-- Empty state for a new account that says what to do next, not a zero-filled chart.
+- Run pulse: passed and failed by day over the last 14 days, from a real aggregation pipeline.
+- Recent activity: real runs, with click-through to detail.
+- An empty state for a new account that says what to do next, not a zero-filled chart.
 
-**Acceptance criteria:** a brand-new account shows honest zeros and a call to action. Every number
-traces to a query you can show an examiner.
-
----
-
-### F7 · Auth & Account — P0 (mostly done)
-
-JWT email/password + Google OAuth 2.0 already work. Keep them. Harden:
-- Remove the hardcoded JWT secret fallback; fail fast at boot if `JWT_SECRET` is unset.
-- Unify `mongoUsers` and `googleUsers` into one `User` model with an `authProviders` array. Two
-  collections for one concept is a data-model smell an examiner will pick at.
-- Server must boot without Google OAuth configured (lazy strategy registration).
-- Rate-limit auth endpoints.
+**Acceptance criteria:** a brand-new account shows honest zeros and a call to action. Every
+number traces to a query.
 
 ---
 
-### F8 · API Client — P1 (mostly done)
+### F7 · Auth and account: P0
 
-The Postman-like ad-hoc request page works. Keep it, add: header/param/body editors with
-validation, response timing breakdown, save request to a collection, "promote this request into a
-test case", and "scan this endpoint" — turning the client into the on-ramp for the other features.
+- Email and password sign-in, plus Google OAuth 2.0.
+- One `User` model with an `authProviders` array, so one person signing in two ways is one
+  account.
+- No fallback JWT secret: the server refuses to boot if `JWT_SECRET` is unset.
+- The server boots fully without Google OAuth configured (the strategy registers lazily).
+- Rate-limited auth endpoints.
+- Email verification with hashed, single-use tokens. Verification is advisory: an unverified user
+  can still sign in, and the UI shows a banner.
 
 ---
 
-### F9 · Explainability & Audit — P0, the trust layer
+### F8 · API client: P1
 
-- **Run detail** shows every assertion with expected vs actual, and for failures an LLM-generated
-  explanation. Fix the Sem 6 bug where the explanation fired once per *process* instead of once
-  per run.
-- **Audit Log page**: filterable list of tool invocations — tool, risk class, target host,
+An ad-hoc request page: method, URL, headers and body in; status, duration, size, headers and
+body out. It goes through the `http_request` tool like everything else, so a new host triggers
+the permission sheet, and the response shows the IP address the egress guard resolved and pinned
+the connection to.
+
+---
+
+### F9 · Explainability and audit: P0
+
+- **Run detail** shows every assertion with expected vs actual and, for failures, an
+  LLM-generated explanation. Explanations are budgeted per run, never per process.
+- **Audit Log page:** a filterable list of tool invocations: tool, risk class, target host,
   outcome, duration, timestamp.
-- **Tool Registry page**: every registered tool with its live JSON Schema.
-- **"Why?" affordance on every finding**: payload sent, signal observed, baseline compared against.
+- **Tool Registry page:** every registered tool with its live JSON Schema.
+- **A "why?" affordance on every finding:** payload sent, signal observed, baseline compared
+  against.
 
-Borrowed directly from KADI's design principle, and it is the right one: *nothing is a black box.*
+The principle throughout: *nothing is a black box.*
 
 ---
 
-### F10 · Evaluation Harness — P0, this is your Chapter 4
+### F10 · Evaluation harness: P0
 
-Sem 6's Chapter 4 was five GETs against jsonplaceholder with a near-tautological pass rate. Replace
-it with a real measurement.
+A pass rate over a handful of GET requests measures almost nothing. The harness replaces that
+with a real measurement.
 
-**Build two fixture apps** (small Express services, in-repo, `fixtures/`):
-- `vulnerable-api` — deliberately vulnerable: string-concatenated SQL, unescaped reflection, no
+**Two fixture apps** (small Express services, in-repo, under `fixtures/`):
+- `vulnerable-api`: deliberately vulnerable. String-concatenated SQL, unescaped reflection, no
   auth on a privileged route, `ACAO: *` with credentials, no security headers, no rate limit.
-- `hardened-api` — same routes and contract, all defects fixed.
+- `hardened-api`: the same routes and contract, with every defect fixed.
 
-**Then measure:**
-1. **Security detection:** true positives on `vulnerable-api`, false positives on `hardened-api`.
-   Report precision and recall per probe family.
-2. **Test-generation adequacy:** seed the hardened app with N deliberate behavioural mutations
-   (wrong status code, missing field, off-by-one boundary, wrong content type). Measure what
-   fraction of mutations the generated suite kills. This is the mutation-score methodology from
-   RESTestBench (arXiv 2604.25862) — cite it and adapt it.
-3. **Grounding ablation:** the same measurement with spec grounding on vs off.
-4. **Cost and latency:** tokens and wall-clock per run.
+**What is measured:**
+1. **Security detection:** true positives on `vulnerable-api`, false positives on
+   `hardened-api`. Precision and recall per probe family.
+2. **Test-generation adequacy:** the hardened app is seeded with N deliberate behavioural
+   mutations (wrong status code, missing field, off-by-one boundary, wrong content type), and the
+   score is the fraction of mutations the generated suite kills. This adapts the mutation-score
+   methodology from RESTestBench (arXiv 2604.25862).
+3. **Grounding ablation:** the same measurement with spec grounding on and off.
+4. **Cost and latency:** tokens and wall-clock time per run.
 
-**Acceptance criteria:** `npm run evaluate` produces a reproducible results table. That table is
-Chapter 4. Whatever the number is, report it — a measured 61% is a stronger result than an
-unmeasured claim of success.
+**Acceptance criteria:** `npm run evaluate` produces a reproducible results table. Whatever the
+number is, report it: a measured 61% is a stronger result than an unmeasured claim of success.
 
 ---
 
@@ -344,53 +328,23 @@ unmeasured claim of success.
 
 | Metric | Target | How measured |
 |---|---|---|
-| Clone-to-running | ≤ 5 minutes, zero code edits, macOS/Linux/Windows | Fresh clone on a clean machine |
-| Server boots without optional config | Always | No `GOOGLE_CLIENT_ID` → still boots |
-| Generated cases structurally valid | ≥ 95% | Harness over 50 generations |
-| Security false-positive rate on `hardened-api` | 0 findings | F10 harness |
-| Security recall on `vulnerable-api` | ≥ 5 of 6 families | F10 harness |
-| Mutation score, spec-grounded | Report honestly; beat un-grounded | F10 harness |
-| Every agent action audited | 100% | Audit count == tool-call count |
-| p95 run latency (4 tests, no scan) | < 15 s | Instrumented |
-| Monthly running cost | ₹0 | Free tiers only |
+| Clone to running | At most 5 minutes, zero code edits, on macOS, Linux and Windows | Fresh clone on a clean machine |
+| Server boots without optional config | Always | No `GOOGLE_CLIENT_ID`, still boots |
+| Generated cases structurally valid | At least 95% | Harness over 50 generations |
+| Security false positives on `hardened-api` | 0 findings | F10 harness |
+| Security recall on `vulnerable-api` | At least 5 of 6 families | F10 harness |
+| Mutation score, spec-grounded | Reported as measured, compared with ungrounded | F10 harness |
+| Every agent action audited | 100% | Audit count equals tool-call count |
+| p95 run latency (4 tests, no scan) | Under 15 s | Instrumented |
+| Running cost | Measured per run | Token counts times list price, in the evaluation; hosting in [05](05_AWS_ARCHITECTURE.md) |
 
-## 8. Risks, and what you do about each
+## 8. Risks
 
 | Risk | Mitigation |
 |---|---|
-| **Solo capacity + placements** | Phases are independently shippable. After Phase 3 you have a defensible project even if everything later slips. Ship in that order. |
-| **Viva on code you did not hand-write** | Non-negotiable: after each phase, you read the diff and can explain it. Budget 30 min per phase. This is the single highest-value use of your time. |
-| **LLM provider changes or rate-limits** | Provider abstraction behind one interface; Groq primary, Gemini secondary, both free-tier. Drop Pollinations entirely — an unauthenticated third-party proxy has no place in a security project. |
-| **Deployment Agent slips** | Cut it in November with a written justification. Do not ship a mock. |
-| **Scope creep back toward the 9-objective proposal** | The non-goals list in §4 is binding. Re-read it monthly. |
-| **Someone finds the leaked JWT secret** | Rotate in Phase 1, before anything else. |
-
-## 9. Semester plan
-
-| Weeks | Phase | Deliverable |
-|---|---|---|
-| 1 | 0–1 | Repo organised, cleaned, secrets rotated, clone-and-run |
-| 2–3 | 2 | New stack, foundation, CI, fixtures |
-| 4–5 | 3 | **MCP layer + registry + audit** ← the claim becomes true |
-| 6 | 4 | Testing Agent v2 |
-| 7–8 | 5 | Security Agent rebuild |
-| 9 | 6 | OpenAPI ingestion |
-| 10–11 | 8–9 | Frontend rebuild, real dashboard |
-| 12 | 7 | Deployment Agent (or documented cut) |
-| 13 | 10 | Evaluation harness + results |
-| 14–15 | 11–12 | Hardening, deploy, report, viva pack |
-
-**Mid-semester checkpoint (end of week 5):** if the MCP layer is not done, drop F5 and F8 without
-further discussion and go straight to F3.
-
-## 10. Submission checklist
-
-- [ ] Live deployed URL, reachable
-- [ ] `README.md` with a 5-minute quickstart that a stranger can follow
-- [ ] Tool Registry and Audit Log pages populated with real data
-- [ ] Evaluation table with real numbers, reproducible via `npm run evaluate`
-- [ ] Both fixture apps in-repo and runnable
-- [ ] Scoped-out features stated explicitly with justification
-- [ ] Demo script — see [03](03_App_Flow.md), Part C
-- [ ] No secret in git history; no `node_modules` tracked
-- [ ] Final report chapters aligned to what actually exists
+| **An LLM provider goes down, rate-limits, or retires a model** | Two providers behind one interface, with Bedrock primary and Groq as fallback. Model ids are configuration, not code. No anonymous third-party LLM proxy is ever in the chain: it has no place in a security tool. |
+| **False positives erode trust in every finding** | A baseline differential on every probe, the `intendedPublic` declaration, and a false-positive rate measured against a hardened fixture and published. |
+| **The server becomes an SSRF proxy** | The egress guard: scheme allow-list, DNS resolution with every address validated, IP pinning against DNS rebinding, a per-host rate limit, and redirect re-validation. |
+| **An agent or route bypasses the tool layer** | `server/tests/architecture.test.js` fails the build if agents, routes or controllers import an HTTP client. |
+| **Leaked credentials** | No fallback secrets, secrets only in the environment, and redaction on every log path. |
+| **Scope creep** | The non-goals in §4 are binding. |

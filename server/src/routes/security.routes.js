@@ -1,9 +1,8 @@
 /**
- * /api/security — scan-only, without generating functional tests.
+ * /api/security: scan only, without generating functional tests.
  *
- * docs/03_App_Flow.md B4. Replaces the Sem 6 route, which called
- * services/security.service.js — the version that sent no payload at all when
- * driven from the UI (BUG-1).
+ * docs/03_App_Flow.md B4. Runs the probe families through the Security Agent,
+ * so every payload leaves through an audited, SSRF-guarded MCP tool.
  */
 import { Router } from 'express';
 import { z } from 'zod';
@@ -23,14 +22,14 @@ const scanSchema = z.object({
   body: z.union([z.string(), z.record(z.string(), z.unknown())]).optional(),
   /**
    * Load-bearing. When the user declares the endpoint is meant to be public,
-   * an anonymous 200 is CORRECT and the auth family reports nothing. This is
-   * the control that prevents the Sem 6 false positive on every public API.
+   * an anonymous 200 is CORRECT and the auth family reports nothing. Without
+   * it, every public API would be reported as having broken authentication.
    */
   intendedPublic: z.boolean().default(false),
   families: z.array(z.enum(FAMILY_KEYS)).default(FAMILY_KEYS),
 });
 
-/** GET /api/security/families — what the scanner covers, for the UI. */
+/** GET /api/security/families: what the scanner covers, for the UI. */
 router.get('/families', (req, res) =>
   ok(res, { families: FAMILIES.map(({ key, label, owasp }) => ({ key, label, owasp })) }));
 

@@ -1,17 +1,13 @@
 /**
  * THE ARCHITECTURE GUARD.
  *
- * The project's central claim is that an agent never performs I/O — it may only
+ * The project's central claim is that an agent never performs I/O: it may only
  * call an MCP tool. That claim is what separates AGENTIQ from "an LLM wrapper
- * that calls axios", and it is the thing an examiner will probe.
+ * that calls axios", so it is the first thing worth checking.
  *
- * A claim defended only by discipline erodes over 15 weeks of edits. This test
+ * A claim defended only by discipline erodes over months of edits. This test
  * defends it mechanically: the moment anyone imports axios into an agent, CI
  * goes red.
- *
- * Written in Phase 3, deliberately BEFORE server/src/agents/ has any real
- * content (docs/02_TRD.md §11: "write this one first"). It passes vacuously
- * today and becomes load-bearing in Phases 7-8.
  */
 import { describe, it, expect } from 'vitest';
 import { readdir, readFile } from 'node:fs/promises';
@@ -22,13 +18,12 @@ const SRC = path.resolve(import.meta.dirname, '../src');
 /**
  * Trees that must contain NO HTTP client of their own.
  *
- * agents/ was the original scope. controllers/ and routes/ were added in
- * Phase 15 after a live SSRF hole was found in exactly the place the guard was
- * not looking: controllers/request.controller.js passed a user-supplied URL
- * straight to axios, so POST /api/request/send would fetch
- * http://169.254.169.254/latest/meta-data/... and return the body. Guarding
- * only the agents while a route did raw I/O defended the claim in the one place
- * it was already true.
+ * Guarding only the agents is not enough. A route or controller that hands a
+ * user-supplied URL straight to an HTTP client turns the server into an SSRF
+ * proxy: POST /api/request/send with http://169.254.169.254/latest/meta-data/...
+ * would fetch the cloud metadata endpoint and return the body. Guarding the
+ * agents while a route did raw I/O would defend the claim in the one place it
+ * was already true.
  *
  * services/ is deliberately NOT here: services/llm.js talks to fixed provider
  * endpoints that no user supplies, which is a different risk entirely. The rule
@@ -47,6 +42,10 @@ const FORBIDDEN = [
   { name: "import 'http'", pattern: /from\s+['"]https?['"]/ },
   { name: 'net/tls socket', pattern: /from\s+['"]node:(net|tls|dgram)['"]/ },
   { name: 'child_process', pattern: /from\s+['"]node:child_process['"]/ },
+  // The filesystem is an attack surface too: an agent or route that reads files
+  // directly bypasses the jail (mcp/fsJail.js), the way raw axios bypasses the
+  // egress guard. File access must go through the fs tools, which are jailed.
+  { name: "import 'node:fs'", pattern: /from\s+['"]node:fs(\/promises)?['"]/ },
   { name: 'undici', pattern: /from\s+['"]undici['"]/ },
   { name: 'got/node-fetch', pattern: /from\s+['"](got|node-fetch|superagent|request)['"]/ },
 ];

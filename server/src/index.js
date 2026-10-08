@@ -22,7 +22,7 @@ logger.info(`MCP registry: ${tools.length} tools registered`);
  *
  * providerOrder() silently DROPS a provider that is named but unconfigured, so
  * LLM_PRIMARY=groq with LLM_FALLBACK=bedrock and no BEDROCK_MODEL_ID resolves
- * to ['groq'] — a chain with no fallback at all, which reads as configured.
+ * to ['groq']: a chain with no fallback at all, which reads as configured.
  * That went unnoticed until an evaluation run was traced back to the wrong
  * provider. A named-but-unavailable provider is now a warning, and a
  * single-provider chain says plainly that there is nothing to fall back to.
@@ -34,7 +34,7 @@ for (const named of [env.LLM_PRIMARY, env.LLM_FALLBACK]) {
   if (named && !available[named]) {
     logger.warn(
       { provider: named },
-      `LLM provider "${named}" is named in the configuration but is not usable — its ` +
+      `LLM provider "${named}" is named in the configuration but is not usable: its ` +
       'credentials or model id are missing, so it has been dropped from the chain.',
     );
   }
@@ -42,7 +42,7 @@ for (const named of [env.LLM_PRIMARY, env.LLM_FALLBACK]) {
 if (usable.length === 0) {
   logger.error('No LLM provider is usable. Test generation will fail on every run.');
 } else if (usable.length === 1) {
-  logger.warn(`LLM chain: ${usable[0]} only — there is NO fallback if it fails.`);
+  logger.warn(`LLM chain: ${usable[0]} only; there is NO fallback if it fails.`);
 } else {
   logger.info(`LLM chain: ${usable.join(' -> ')}`);
 }
@@ -59,14 +59,23 @@ try {
   process.exit(1);
 }
 
-const server = app.listen(env.PORT, () => {
-  logger.info(`AGENTIQ server listening on http://localhost:${env.PORT}`);
+// Restore permission grants that outlived a restart, and start writing new ones
+// through to the database. Boot-only: tests drive the store purely in memory.
+const { grantStore } = await import('./mcp/permissions.js');
+const { attachGrantPersistence } = await import('./mcp/grantPersistence.js');
+await attachGrantPersistence(grantStore);
+
+// Bind the configured interface (HOST). Unset means all interfaces; behind a
+// reverse proxy, HOST=127.0.0.1 keeps the app off the public interface entirely.
+const listenArgs = env.HOST ? [env.PORT, env.HOST] : [env.PORT];
+const server = app.listen(...listenArgs, () => {
+  logger.info(`AGENTIQ server listening on http://${env.HOST ?? 'localhost'}:${env.PORT}`);
   logger.info(`Health check: http://localhost:${env.PORT}/api/health`);
 });
 
 /** Close the port and the DB cleanly so nodemon restarts do not leak handles. */
 async function shutdown(signal) {
-  logger.info(`${signal} received — shutting down`);
+  logger.info(`${signal} received: shutting down`);
   server?.close();
   await disconnectDB().catch(() => {});
   process.exit(0);

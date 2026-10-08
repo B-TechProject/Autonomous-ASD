@@ -1,17 +1,14 @@
 /**
  * JSON normalisation for LLM output.
  *
- * The Sem 6 repair pipeline was genuinely good work and is kept
- * (docs/01_PRD.md F2). Models wrap JSON in code fences, add prose before it,
- * emit trailing commas, and use smart quotes; recovering from that is worth
- * doing rather than discarding an otherwise-valid generation.
+ * Models wrap JSON in code fences, add prose before it, emit trailing commas
+ * and use smart quotes (docs/01_PRD.md F2). Recovering from that is worth doing
+ * rather than discarding an otherwise-valid generation.
  *
- * WHAT WAS REMOVED, AND WHY IT MATTERS
- * Sem 6 also rewrote `GET` + `expected 400` into `expected 200`
- * (ai.service.js:191, labelled "✅ FIX: GET should not expect 400 incorrectly").
- * That is not normalisation — it is editing the test until it passes. Combined
- * with status-code-only assertions against live public GET endpoints, it is why
- * Table 4.1's "100% first-time pass" was close to tautological.
+ * WHAT THIS MUST NEVER DO
+ * Change an assertion. Turning `GET` + `expected 400` into `expected 200` is
+ * not normalisation, it is editing the test until it passes; paired with
+ * status-code-only assertions, it makes a 100% pass rate close to tautological.
  *
  * Repair the SHAPE of the output. Never the MEANING of the assertion.
  */
@@ -73,7 +70,7 @@ export function normaliseSyntax(json) {
 
 /**
  * Best-effort parse. Returns { ok, value, stage } so a caller can report HOW
- * the output was recovered — or that it could not be.
+ * the output was recovered, or that it could not be.
  */
 export function parseLooseJson(text) {
   if (text === null || text === undefined) return { ok: false, value: null, stage: 'empty' };

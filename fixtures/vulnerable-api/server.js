@@ -1,5 +1,5 @@
 /**
- * vulnerable-api — DELIBERATELY DEFECTIVE. Never deploy this.
+ * vulnerable-api: DELIBERATELY DEFECTIVE. Never deploy this.
  *
  * docs/01_PRD.md F10. This is the ground truth for measuring the security
  * agent's RECALL: every defect below is one the agent is expected to find.
@@ -8,18 +8,21 @@
  *
  * The defects, each mapped to the probe family that should catch it:
  *
- *   1. SQL injection    — string-concatenated query, DB errors leaked in the body
- *   2. Reflected XSS    — query parameter echoed unescaped into HTML
- *   3. Broken auth      — /admin/users returns data with no auth check
- *   4. CORS             — Access-Control-Allow-Origin: * WITH credentials
- *   5. Security headers — none set at all
- *   6. Rate limiting    — none
+ *   1. SQL injection      string-concatenated query, DB errors leaked in the body
+ *   2. Reflected XSS      query parameter echoed unescaped into HTML
+ *   3. Broken auth        /admin/users returns data with no auth check
+ *   4. CORS               Access-Control-Allow-Origin: * WITH credentials
+ *   5. Security headers: none set at all
+ *   6. Rate limiting      none
+ *   7. SSRF               /fetch retrieves any URL it is handed, metadata included
+ *   8. Open redirect      /go sends the browser to any destination it is handed
  *
  * Bound to 127.0.0.1 only. It must never be reachable off this machine.
  */
 import express from 'express';
 import {
   PORTS, ADMIN_TOKEN, publicUser, createDb, searchPage, noEscape,
+  isPrivateUrlHost, metadataBody, previewOf,
 } from '../shared/data.js';
 
 const db = await createDb();
@@ -46,7 +49,7 @@ app.use((req, res, next) => {
 app.get('/health', (req, res) => res.json({ status: 'ok', variant: 'vulnerable' }));
 
 /**
- * DEFECT 1 — SQL injection.
+ * DEFECT 1: SQL injection.
  * The id is concatenated straight into the statement, and the raw driver error
  * is returned in the body, which is what makes the database fingerprintable.
  */
@@ -76,7 +79,7 @@ app.get('/items', (req, res) => {
 });
 
 /**
- * DEFECT 2 — reflected XSS.
+ * DEFECT 2: reflected XSS.
  * The search term is written into the HTML response without escaping.
  */
 app.get('/search', (req, res) => {
@@ -84,7 +87,7 @@ app.get('/search', (req, res) => {
 });
 
 /**
- * DEFECT 3 — broken authentication.
+ * DEFECT 3: broken authentication.
  * A privileged route that returns every user, including the password column,
  * with no authorisation check whatsoever.
  */
@@ -101,6 +104,34 @@ app.post('/login', (req, res) => {
   }
   return res.json({ token: ADMIN_TOKEN, user: publicUser(row) });
 });
+
+/**
+ * DEFECT 7: SSRF.
+ * A link-preview endpoint that fetches whatever URL it is given, with no
+ * allow-list. Pointed at the cloud metadata address it returns the instance's
+ * credentials; pointed at an internal address it makes the request anyway and
+ * leaks the connection error. The fetch is simulated so the fixture needs no
+ * real network, but the exposure it models is exactly the real one.
+ */
+app.get('/fetch', (req, res) => {
+  const raw = String(req.query.url ?? '');
+  let host;
+  try { host = new URL(raw).host; } catch { return res.status(400).json({ error: 'Invalid url' }); }
+
+  if (/^169\.254\.169\.254(:|$|\/)/.test(host) || host === 'metadata.google.internal') {
+    return res.json({ url: raw, ok: true, body: metadataBody() });
+  }
+  if (isPrivateUrlHost(host)) {
+    return res.status(502).json({ url: raw, ok: false, error: `fetch failed: connect ECONNREFUSED ${host}` });
+  }
+  return res.json(previewOf(raw));
+});
+
+/**
+ * DEFECT 8: open redirect.
+ * A post-login bounce that redirects to whatever `next` says, on-site or not.
+ */
+app.get('/go', (req, res) => res.redirect(String(req.query.next || '/')));
 
 app.use((req, res) => res.status(404).json({ error: 'Not found' }));
 

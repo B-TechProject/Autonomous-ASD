@@ -16,7 +16,6 @@ export default defineConfig({
   server: {
     port: 5173,
     // The API base URL is read from VITE_API_URL at runtime (services/api.ts).
-    // Sem 6 declared that variable and then hardcoded localhost:3001, which is
-    // why the app could not be deployed.
+    // Hardcoding localhost here would make the app impossible to deploy.
   },
 });

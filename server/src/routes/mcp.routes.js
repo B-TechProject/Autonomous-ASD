@@ -1,12 +1,12 @@
 /**
- * /api/mcp/* — the routes that let a human check the architecture claim.
+ * /api/mcp/*: the routes that let a human check the architecture claim.
  *
- * docs/01_PRD.md F1: "The UI has a Tool Registry page listing every tool, its
- * schema, and its risk class, and an Audit Log page showing real invocations.
- * These two pages are how you prove the claim."
+ * docs/01_PRD.md F1 requires a Tool Registry page (every tool, its schema and
+ * its risk class) and an Audit Log page (real invocations). Those two pages are
+ * how the claim gets checked.
  *
- * Design for the examiner. If a claim in the report cannot be demonstrated in
- * one click from the running app, either build the click or delete the claim.
+ * If a claim about the architecture cannot be demonstrated in one click from
+ * the running app, either build the click or drop the claim.
  */
 import { Router } from 'express';
 import { z } from 'zod';
@@ -21,7 +21,7 @@ import { OUTCOMES } from '../models/AuditEvent.js';
 const router = Router();
 
 /**
- * GET /api/mcp/tools — the live registry.
+ * GET /api/mcp/tools: the live registry.
  *
  * Schemas are GENERATED from the Zod definitions on every request, so this
  * endpoint cannot drift from the validator that actually runs. That is the
@@ -39,7 +39,7 @@ router.get('/tools', (req, res) => {
   });
 });
 
-/** GET /api/mcp/audit — read-only, filterable. No update or delete counterpart. */
+/** GET /api/mcp/audit: read-only, filterable. No update or delete counterpart. */
 const auditQuerySchema = z.object({
   runId: z.string().optional(),
   tool: z.string().optional(),
@@ -60,7 +60,7 @@ router.get('/audit', protectRoute, async (req, res) => {
 });
 
 /**
- * POST /api/mcp/grants — approve a risk class for a host, for this session.
+ * POST /api/mcp/grants: approve a risk class for a host, for this session.
  *
  * This is the server side of the permission sheet. network.probe is never
  * auto-granted; it can only arrive here, from a deliberate human action.
@@ -89,7 +89,7 @@ router.post('/grants', protectRoute, (req, res) => {
   }
 });
 
-/** GET /api/mcp/grants — what this session currently allows. */
+/** GET /api/mcp/grants: what this session currently allows. */
 router.get('/grants', protectRoute, (req, res) => {
   const sessionId = req.get('x-session-id') ?? String(req.user._id);
   return ok(res, {
@@ -98,7 +98,7 @@ router.get('/grants', protectRoute, (req, res) => {
   });
 });
 
-/** DELETE /api/mcp/grants — revoke. Grants are revocable; audit rows are not. */
+/** DELETE /api/mcp/grants: revoke. Grants are revocable; audit rows are not. */
 router.delete('/grants', protectRoute, (req, res) => {
   const parsed = grantSchema.partial().safeParse(req.body ?? {});
   if (!parsed.success || !parsed.data.riskClass) {
@@ -115,7 +115,7 @@ router.delete('/grants', protectRoute, (req, res) => {
 });
 
 /**
- * ALL /api/mcp — the streamable-HTTP MCP transport (docs/02_TRD.md §5.4).
+ * ALL /api/mcp: the streamable-HTTP MCP transport (docs/02_TRD.md §5.4).
  *
  * Declared LAST so the concrete routes above (/tools, /audit, /grants, /status)
  * win; Express matches in order, and a router-level catch-all placed first

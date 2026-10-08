@@ -13,11 +13,11 @@
  */
 import { isIP } from 'node:net';
 
-/** Reasons are stable strings — they end up in audit rows and error messages. */
+/** Reasons are stable strings: they end up in audit rows and error messages. */
 export const BLOCK_REASONS = {
   LOOPBACK: 'loopback address',
   PRIVATE: 'private network address (RFC 1918 / RFC 4193)',
-  LINK_LOCAL: 'link-local address — this is the cloud instance metadata range',
+  LINK_LOCAL: 'link-local address, the cloud instance metadata range',
   UNSPECIFIED: 'unspecified address',
   MULTICAST: 'multicast address',
   RESERVED: 'reserved or special-use address',
@@ -36,7 +36,7 @@ export const BLOCK_REASONS = {
  * fails to route; on App Runner it hands over the task role's credentials.
  *
  * config/env.js already refuses the flag when NODE_ENV=production, but that
- * check only covers the value read at boot — tests and the evaluation harness
+ * check only covers the value read at boot: tests and the evaluation harness
  * set `env.ALLOW_PRIVATE_TARGETS` directly at runtime and bypass it entirely.
  * A rule that cannot be switched off is the only kind worth relying on here.
  */
@@ -122,7 +122,7 @@ export function extractMappedIpv4(expanded) {
   // IPv4-COMPATIBLE (::a.b.c.d) is deprecated but still routable in places.
   // The low 32 bits must be > 1: :: is the unspecified address and ::1 is IPv6
   // loopback, and treating ::1 as "::0.0.0.1" would misreport loopback as
-  // unspecified — wrong reason, and a sign the ordering is fragile.
+  // unspecified: wrong reason, and a sign the ordering is fragile.
   const low32 = (parseInt(g[6], 16) << 16) + parseInt(g[7], 16);
   const isCompat = g.slice(0, 6).every((x) => x === '0000') && low32 > 1;
 

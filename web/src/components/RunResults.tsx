@@ -1,5 +1,5 @@
 /**
- * Run results — the summary strip and the Functional / Security tabs.
+ * Run results: the summary strip and the Functional / Security tabs.
  *
  * docs/03_App_Flow.md B2. Shared by the Test Runner and the Run detail page,
  * so a result looks identical wherever you meet it.
@@ -18,7 +18,7 @@ export function RunResults({ run }: { run: TestRun }) {
 
   return (
     <div className="space-y-4">
-      {/* Summary strip — docs/03_App_Flow.md B2. Every number is real. */}
+      {/* Summary strip: docs/03_App_Flow.md B2. Every number is real. */}
       <Card>
         <CardBody className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px]">
           <Stat value={s.totalTests} label="tests" />
@@ -193,7 +193,7 @@ function SecurityTab({ run }: { run: TestRun }) {
           <div>
             <h3 className="t-h3">No indicators found</h3>
             <p className="t-small mt-1 text-ink">
-              This is not a guarantee of security — see{' '}
+              This is not a guarantee of security. See{' '}
               <a href="/about" className="font-medium text-accent hover:underline">About</a>{' '}
               for what is and is not covered.
             </p>

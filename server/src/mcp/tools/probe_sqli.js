@@ -1,5 +1,5 @@
 /**
- * probe_sqli — SQL injection indicators.
+ * probe_sqli: SQL injection indicators.
  *
  * docs/01_PRD.md F3. Two independent signals, either of which is evidence:
  *
@@ -7,21 +7,20 @@
  *   2. The response deviates materially from the benign baseline in a way a
  *      SQL parser error would explain.
  *
- * WHAT THIS FIXES (BUG-7)
- *   - Sem 6 treated ANY HTTP 500 as SQL injection. Here a 500 is only a signal
- *     if the benign baseline was NOT already 500.
- *   - Sem 6 checked `typeof res.data === "string"`, so every JSON API was
- *     invisible. The whole body is serialised before matching.
- *   - Sem 6 `return`ed after the first payload, so the second payload its own
- *     report documented never ran. Every payload runs.
+ * WHAT THIS GETS RIGHT
+ *   - A 500 is a signal only if the benign baseline was NOT already 500.
+ *     Treating any 500 as SQL injection flags every broken endpoint.
+ *   - The whole body is serialised before matching. Checking only string
+ *     bodies makes every JSON API invisible.
+ *   - Every payload runs. Returning after the first silently skips the rest.
  *
  * SAFETY: read-only payloads only. No DROP, DELETE, UPDATE or stacked
- * statements — docs/01_PRD.md F3 makes detection-only a hard ethical boundary.
+ * statements: docs/01_PRD.md F3 makes detection-only a hard ethical boundary.
  */
 import { defineTool } from '../registry.js';
 import { RISK_CLASS } from '../permissions.js';
 import { fetchGuarded } from '../egress.js';
-import { probeInputSchema, probeOutputSchema } from './_probeStub.js';
+import { probeInputSchema, probeOutputSchema } from './_probeSchema.js';
 import { findDbError, SQLI_PAYLOADS } from '../probes/fingerprints.js';
 import {
   captureBaseline, compare, describeBaseline, baselineIsBroken,
@@ -39,7 +38,7 @@ export function injectionTargets(rawUrl, payload) {
   const url = new URL(rawUrl);
   const targets = [];
 
-  // Query parameter injection — the most common shape.
+  // Query parameter injection: the most common shape.
   if ([...url.searchParams.keys()].length > 0) {
     for (const key of [...url.searchParams.keys()]) {
       const u = new URL(rawUrl);
@@ -69,7 +68,7 @@ export default defineTool({
   title: 'SQL injection probe',
   description:
     'Send read-only SQL-injection indicator payloads and fingerprint database errors ' +
-    'against a benign baseline. Detection only — never modifies data.',
+    'against a benign baseline. Detection only, never modifies data.',
   riskClass: RISK_CLASS.NETWORK_PROBE,
   inputSchema,
   outputSchema,
@@ -82,17 +81,17 @@ export default defineTool({
     try {
       baselineRes = await fetchGuarded(url, { method, headers });
     } catch (err) {
-      return { family: FAMILY, owasp: OWASP, notImplemented: false, checked: 0, findings: [],
+      return { family: FAMILY, owasp: OWASP, checked: 0, findings: [],
         error: `Baseline request failed: ${err.message}` };
     }
     const baseline = captureBaseline(baselineRes);
     const baselineDbError = findDbError(baselineRes.body);
 
     // An endpoint that 500s on benign input is broken, not injectable. Every
-    // payload would also 500, and reporting that is the Sem 6 false positive.
+    // payload would also 500, and reporting that would be a false positive.
     if (baselineIsBroken(baseline)) {
       return {
-        family: FAMILY, owasp: OWASP, notImplemented: false, checked: 0, findings: [],
+        family: FAMILY, owasp: OWASP, checked: 0, findings: [],
         note: `Baseline is already ${baseline.status}; cannot distinguish an injection ` +
               'from an endpoint that fails on benign input. No claim made.',
       };
@@ -114,13 +113,13 @@ export default defineTool({
         const diff = compare(baseline, res);
         const dbError = findDbError(res.body);
 
-        // SIGNAL 1 — a database error that the baseline did not produce.
+        // SIGNAL 1: a database error that the baseline did not produce.
         if (dbError.found && !baselineDbError.found) {
           findings.push(makeFinding({
             family: FAMILY, owasp: OWASP, severity: SEVERITY.HIGH, vulnerable: true,
             payload: `${payload.value}  (${target.location})`,
             signal: `Response contained a ${dbError.engine} error fingerprint: "${dbError.excerpt}"`,
-            baseline: `${describeBaseline(baseline)} — no database error. ${diff.summary}`,
+            baseline: `${describeBaseline(baseline)}: no database error. ${diff.summary}`,
             explanation:
               `Input appears to be concatenated into a SQL statement rather than passed as a ` +
               `parameter. The ${dbError.engine} driver error reached the response body, which ` +
@@ -132,7 +131,7 @@ export default defineTool({
           break; // one confirmed finding per payload is enough
         }
 
-        // SIGNAL 2 — a material deviation a parser error would explain.
+        // SIGNAL 2: a material deviation a parser error would explain.
         // Requires becameError specifically: a mere status change (404 for a
         // nonsense id, say) is normal, correct behaviour.
         if (diff.becameError && !baselineDbError.found) {
@@ -156,7 +155,7 @@ export default defineTool({
     }
 
     return findings.length
-      ? { family: FAMILY, owasp: OWASP, notImplemented: false, checked, findings }
+      ? { family: FAMILY, owasp: OWASP, checked, findings }
       : { ...cleanResult(FAMILY, OWASP, checked) };
   },
 });

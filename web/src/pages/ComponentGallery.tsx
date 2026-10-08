@@ -1,11 +1,10 @@
 /**
- * /dev/components — every component in the library, in one place.
+ * /dev/components: every component in the library, in one place.
  *
- * Required by the Phase 10 definition of done. It is also the fastest way to
- * check the design system holds together: if a screen ever looks wrong, the
- * question is whether it looks wrong HERE too.
+ * The fastest way to check the design system holds together: if a screen ever
+ * looks wrong, the question is whether it looks wrong HERE too.
  *
- * The sample data below is illustrative props for rendering components — it is
+ * The sample data below is illustrative props for rendering components. It is
  * NOT mock application data. Nothing here is fetched, displayed as a metric, or
  * reachable from the authenticated app.
  */
@@ -33,7 +32,7 @@ const FINDING: Finding = {
   vulnerable: true,
   payload: "' OR '1'='1  (query parameter \"id\")",
   signal: 'Response contained a SQLite error fingerprint: "SQLITE_ERROR: unrecognized token"',
-  baseline: '200, 1204 bytes, application/json, fast (118ms) — no database error.',
+  baseline: '200, 1204 bytes, application/json, fast (118ms): no database error.',
   explanation: 'Input appears to be concatenated into a SQL statement rather than parameterised.',
   remediation: 'Use parameterised queries. Never build SQL by string concatenation.',
 };
@@ -80,7 +79,7 @@ export function ComponentGallery() {
         <div className="grid gap-4 sm:grid-cols-3">
           {/* Zero is zero. A new account shows honest zeros, never a filled chart. */}
           <KpiCard label="Total runs" value={0} delta="No runs yet" />
-          <KpiCard label="Pass rate" value="—" delta="Awaiting first run" />
+          <KpiCard label="Pass rate" value="n/a" delta="Awaiting first run" />
           <KpiCard label="Open findings" value={0} />
         </div>
         <Alert tone="info">
@@ -182,7 +181,7 @@ export function ComponentGallery() {
         <div className="space-y-2">
           <Alert tone="info">Fetched from the running server&rsquo;s MCP registry.</Alert>
           <Alert tone="success" title="6 checks run, no indicators found">
-            This is not a guarantee of security — see About for what is and is not covered.
+            This is not a guarantee of security. See About for what is and is not covered.
           </Alert>
           <Alert tone="warning">network.probe has not been granted for this host.</Alert>
           <Alert tone="danger" title="Test generation failed">

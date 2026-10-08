@@ -1,9 +1,9 @@
 /**
  * Shared plumbing for the evaluation harness.
  *
- * The harness drives the REAL agents through the REAL MCP tool layer — the same
+ * The harness drives the REAL agents through the REAL MCP tool layer: the same
  * permission gate, egress guard and audit writer the product uses. Nothing here
- * shortcuts to an HTTP client. If it did, Chapter 4 would be measuring a
+ * shortcuts to an HTTP client. If it did, the evaluation would be measuring a
  * different system from the one being described.
  */
 import { env } from '../server/src/config/env.js';
@@ -43,7 +43,7 @@ export function restoreTools() {
  *
  * The harness grants network.probe explicitly and deliberately: it is measuring
  * a scanner against hosts it started itself, on loopback, seconds ago. That is
- * exactly the situation the grant model is designed to permit — and it stays an
+ * exactly the situation the grant model is designed to permit, and it stays an
  * explicit act here rather than a default, for the same reason it does in the UI.
  */
 export function grantFor(url) {
@@ -63,7 +63,7 @@ export function ratio(numerator, denominator, places = 3) {
   return Number((numerator / denominator).toFixed(places));
 }
 
-export const pct = (v) => (v === null ? '—' : `${(v * 100).toFixed(1)}%`);
+export const pct = (v) => (v === null ? 'n/a' : `${(v * 100).toFixed(1)}%`);
 
 /** Wall-clock helper that also returns the value. */
 export async function timed(fn) {
@@ -76,7 +76,7 @@ export async function timed(fn) {
 
 /**
  * The harness needs a database because EVERY tool call writes an audit row, and
- * without a connection mongoose buffers each insert until it times out — ten
+ * without a connection mongoose buffers each insert until it times out: ten
  * seconds per tool call, which turns a two-minute run into a twenty-minute one.
  *
  * It connects to a DEDICATED database (`agentiq_eval`), dropped at the start of
@@ -89,7 +89,7 @@ export async function timed(fn) {
  *
  * Keeping the audit writes real rather than stubbing them out is deliberate:
  * the row count at the end is evidence that the measurement genuinely went
- * through the guarded tool layer, and it is reported in Chapter 4.
+ * through the guarded tool layer, and it is reported in the evaluation.
  */
 export async function connectEvalDb() {
   if (!env.MONGO_URI) throw new Error('MONGO_URI is not set, so audit rows cannot be written.');

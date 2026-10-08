@@ -44,7 +44,7 @@ export function hostOf(input) {
  * Writes one audit row.
  *
  * Never throws. An audit failure must not turn a successful tool call into a
- * failed one — but it is logged at error level, because silent audit loss would
+ * failed one, but it is logged at error level, because silent audit loss would
  * undermine the entire claim.
  */
 export async function record(event) {

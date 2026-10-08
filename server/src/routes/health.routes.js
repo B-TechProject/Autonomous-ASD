@@ -1,12 +1,12 @@
 /**
- * GET /api/health — liveness plus dependency status.
+ * GET /api/health: liveness plus dependency status.
  *
  * docs/02_TRD.md §10 and §13. Also the target for the warm ping that mitigates
- * free-tier cold starts before a demo.
+ * free-tier cold starts.
  *
  * Everything reported here is derived from real state. The frontend's provider
- * chip reads this endpoint rather than rendering a static badge — Sem 6's topbar
- * asserted "MCP Powered" and "Agents Online" as hardcoded chips.
+ * chip reads this endpoint rather than rendering a static badge, because a
+ * hardcoded "Agents Online" chip asserts something nothing ever checked.
  */
 import { Router } from 'express';
 import { mongoStatus } from '../lib/db.js';
@@ -60,6 +60,9 @@ router.get('/health', (req, res) => {
     // Whether verification mail can actually be delivered, and by what.
     mail: mailStatus(),
     googleOAuth: isGoogleOAuthConfigured() ? 'configured' : 'disabled',
+    // True on the shared public deployment: the UI hides the local-folder
+    // workflow, which only works when AGENTIQ runs on the user's own machine.
+    hosted: env.HOSTED,
     env: env.NODE_ENV,
   });
 });

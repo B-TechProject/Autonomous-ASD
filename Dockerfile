@@ -1,4 +1,4 @@
-# AGENTIQ API — the image App Runner pulls from ECR (docs/05_AWS_ARCHITECTURE.md §2).
+# AGENTIQ API: the image App Runner pulls from ECR (docs/05_AWS_ARCHITECTURE.md §2).
 #
 # The API ONLY. The frontend is a static build served from S3 + CloudFront, so
 # nothing here needs Vite, React or their toolchains.
@@ -28,7 +28,7 @@ ENV NODE_ENV=production
 ENV PORT=3001
 
 # Run as an unprivileged user. The node image ships one, so there is no reason
-# for this process to be root — a compromised dependency should not inherit it.
+# for this process to be root: a compromised dependency should not inherit it.
 COPY --from=deps --chown=node:node /app/node_modules ./node_modules
 COPY --chown=node:node package.json ./
 COPY --chown=node:node server ./server
@@ -42,6 +42,6 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3001)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 # EXEC form, not shell form. Shell form runs node as a child of /bin/sh, which
-# does not forward SIGTERM — the container would ignore a graceful stop and get
+# does not forward SIGTERM: the container would ignore a graceful stop and get
 # SIGKILLed after the grace period, dropping in-flight requests.
 CMD ["node", "server/src/index.js"]

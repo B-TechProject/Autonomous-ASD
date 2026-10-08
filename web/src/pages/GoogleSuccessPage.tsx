@@ -1,5 +1,5 @@
 /**
- * /google-success — catches the redirect from the API after Google sign-in.
+ * /google-success: catches the redirect from the API after Google sign-in.
  *
  * The server mints a JWT and redirects here with it in the query string. This
  * page stores it, fetches the profile, and gets the token OUT of the URL

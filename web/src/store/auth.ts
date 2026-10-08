@@ -1,5 +1,5 @@
 /**
- * Auth state — Zustand, persisted to localStorage.
+ * Auth state: Zustand, persisted to localStorage.
  *
  * Only the token and the user profile live here. Server state (runs, specs,
  * audit rows) belongs to TanStack Query, which handles caching and

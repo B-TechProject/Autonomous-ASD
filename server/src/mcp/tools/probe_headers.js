@@ -1,5 +1,5 @@
 /**
- * probe_headers — missing security headers.
+ * probe_headers: missing security headers.
  *
  * docs/01_PRD.md F3: HSTS, CSP, X-Content-Type-Options, X-Frame-Options.
  *
@@ -8,12 +8,12 @@
  * noise, and a reader who learns to skim your findings will skim the one that
  * mattered. Each is scored by what its absence actually enables.
  *
- * Risk class network.read — one ordinary request, no payload.
+ * Risk class network.read: one ordinary request, no payload.
  */
 import { defineTool } from '../registry.js';
 import { RISK_CLASS } from '../permissions.js';
 import { fetchGuarded } from '../egress.js';
-import { probeInputSchema, probeOutputSchema } from './_probeStub.js';
+import { probeInputSchema, probeOutputSchema } from './_probeSchema.js';
 import { makeFinding, cleanResult, SEVERITY } from '../probes/baseline.js';
 
 export const inputSchema = probeInputSchema;
@@ -79,7 +79,7 @@ export default defineTool({
     try {
       res = await fetchGuarded(url, { method, headers });
     } catch (err) {
-      return { family: FAMILY, owasp: OWASP, notImplemented: false, checked: 0, findings: [],
+      return { family: FAMILY, owasp: OWASP, checked: 0, findings: [],
         error: `Request failed: ${err.message}` };
     }
 
@@ -88,7 +88,7 @@ export default defineTool({
     const findings = [];
 
     for (const header of EXPECTED_HEADERS) {
-      // HSTS over plain http is meaningless — a browser ignores it entirely.
+      // HSTS over plain http is meaningless: a browser ignores it entirely.
       // Reporting it on an http:// target would be a false positive.
       if (header.httpsOnly && !isHttps) continue;
       if (present.includes(header.name)) continue;
@@ -114,13 +114,13 @@ export default defineTool({
         explanation:
           'The response names the framework running the service, which lets an attacker go ' +
           'straight to known vulnerabilities for that stack and version.',
-        remediation: 'Disable the banner — in Express, `app.disable("x-powered-by")` or helmet.',
+        remediation: 'Disable the banner: in Express, `app.disable("x-powered-by")` or helmet.',
       }));
     }
 
     const checked = EXPECTED_HEADERS.length + 1;
     return findings.length
-      ? { family: FAMILY, owasp: OWASP, notImplemented: false, checked, findings }
+      ? { family: FAMILY, owasp: OWASP, checked, findings }
       : { ...cleanResult(FAMILY, OWASP, checked), note: 'All expected security headers present.' };
   },
 });

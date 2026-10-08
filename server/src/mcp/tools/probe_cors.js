@@ -1,12 +1,12 @@
 /**
- * probe_cors — CORS misconfiguration.
+ * probe_cors: CORS misconfiguration.
  *
  * docs/01_PRD.md F3. Two genuinely dangerous shapes:
  *
  *   1. `Access-Control-Allow-Origin: *` together with
  *      `Access-Control-Allow-Credentials: true`. Browsers reject this
  *      combination, but servers that send it usually reflect the origin
- *      instead when a real one is present — which is shape 2.
+ *      instead when a real one is present, which is shape 2.
  *   2. Origin reflection: the server echoes ANY origin back with credentials
  *      allowed, so any site can read authenticated responses.
  *
@@ -17,7 +17,7 @@
 import { defineTool } from '../registry.js';
 import { RISK_CLASS } from '../permissions.js';
 import { fetchGuarded } from '../egress.js';
-import { probeInputSchema, probeOutputSchema } from './_probeStub.js';
+import { probeInputSchema, probeOutputSchema } from './_probeSchema.js';
 import { makeFinding, cleanResult, SEVERITY } from '../probes/baseline.js';
 
 export const inputSchema = probeInputSchema;
@@ -49,7 +49,7 @@ export default defineTool({
         headers: { ...headers, origin: PROBE_ORIGIN },
       });
     } catch (err) {
-      return { family: FAMILY, owasp: OWASP, notImplemented: false, checked: 0, findings: [],
+      return { family: FAMILY, owasp: OWASP, checked: 0, findings: [],
         error: `Request failed: ${err.message}` };
     }
 
@@ -67,11 +67,11 @@ export default defineTool({
         payload: `Origin: ${PROBE_ORIGIN}`,
         signal: evidence,
         baseline: 'A correct configuration sends either a specific origin with credentials, or ' +
-                  '`*` without them — never both.',
+                  '`*` without them, never both.',
         explanation:
           'The server advertises that any origin may read its responses AND that credentials ' +
           'may be sent. Browsers refuse this exact pair, but a server configured this way ' +
-          'usually reflects a real origin instead, which does work — and then any website a ' +
+          'usually reflects a real origin instead, which does work, and then any website a ' +
           'signed-in user visits can read their data from this API.',
         remediation:
           'Send a specific allow-listed origin with Allow-Credentials, and add `Vary: Origin`. ' +
@@ -106,12 +106,12 @@ export default defineTool({
     }
 
     return findings.length
-      ? { family: FAMILY, owasp: OWASP, notImplemented: false, checked: 1, findings }
+      ? { family: FAMILY, owasp: OWASP, checked: 1, findings }
       : {
         ...cleanResult(FAMILY, OWASP, 1),
         note: acao
           ? `Origin ${PROBE_ORIGIN} was not reflected. ${evidence}`
-          : 'No CORS headers returned for an untrusted origin — cross-origin reads are refused.',
+          : 'No CORS headers returned for an untrusted origin: cross-origin reads are refused.',
       };
   },
 });

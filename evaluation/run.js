@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * `npm run evaluate` — the evaluation harness. docs/01_PRD.md F10.
+ * `npm run evaluate`: the evaluation harness. docs/01_PRD.md F10.
  *
- * Produces docs/90_EVALUATION.md, which IS Chapter 4, plus the raw observations
- * in evaluation/results/ so every figure in that document can be recomputed or
+ * Produces docs/90_EVALUATION.md plus the raw observations in
+ * evaluation/results/, so every figure in that document can be recomputed or
  * disputed.
  *
  * It exits NON-ZERO and says exactly what is missing rather than printing a
@@ -74,7 +74,7 @@ const hardened = await listen(hardenedApp);
 let security;
 let mutation;
 try {
-  log('1/2  security detection — precision and recall per family');
+  log('1/2  security detection: precision and recall per family');
   security = await measureSecurity({
     vulnerableUrl: vulnerable.url, hardenedUrl: hardened.url, log,
   });
@@ -123,9 +123,8 @@ await mkdir(path.join(ROOT, 'docs'), { recursive: true });
 await writeFile(path.join(ROOT, 'docs/90_EVALUATION.md'), `${report}\n`);
 
 log(`Wrote docs/90_EVALUATION.md and evaluation/results/latest.json in ${durationSec}s`);
-log('That table is Chapter 4.\n');
 
-function fmt(v) { return v === null ? '—' : `${(v * 100).toFixed(1)}%`; }
+function fmt(v) { return v === null ? 'n/a' : `${(v * 100).toFixed(1)}%`; }
 
 function gitCommit() {
   try {

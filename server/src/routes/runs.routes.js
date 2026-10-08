@@ -1,12 +1,13 @@
 /**
- * /api/runs — start a run, list history, read one run.
+ * /api/runs: start a run, list history, read one run.
  *
- * docs/02_TRD.md §10. Replaces the Sem 6 testRun routes, whose getRunById had
- * no ownership check.
+ * docs/02_TRD.md §10. Every read is scoped to the caller; see getRun() in
+ * services/run.service.js.
  */
 import { Router } from 'express';
 import { z } from 'zod';
 import { startRun, listRuns, getRun } from '../services/run.service.js';
+import { resolveUserLlm } from '../services/llm.js';
 import { getSpec } from '../services/spec.service.js';
 import { getStats } from '../services/stats.service.js';
 import { protectRoute } from '../middleware/auth.js';
@@ -22,12 +23,12 @@ const startSchema = z.object({
   count: z.coerce.number().int().min(1).max(12).default(4),
   intendedPublic: z.boolean().default(false),
   specRef: z.string().optional(),
-  /** Index into the stored spec's operations — this is what grounds the run. */
+  /** Index into the stored spec's operations: this is what grounds the run. */
   operationIndex: z.coerce.number().int().min(0).optional(),
 });
 
 /**
- * POST /api/runs — generate, execute, explain.
+ * POST /api/runs: generate, execute, explain.
  *
  * Always returns 200 with the run: a GEN_FAILED run is a real, persisted
  * result the user can open, not an error to be swallowed. The `state` field
@@ -59,6 +60,11 @@ router.post('/', protectRoute, async (req, res) => {
     if (!operation) return fail(res, 404, 'NOT_FOUND', 'Operation not found in that specification');
   }
 
+  // The user's own AI provider (BYOK) drives BOTH generation and the failure
+  // explanations; no active provider resolves to the platform-key generateJSON,
+  // i.e. the previous behaviour.
+  const userLlm = await resolveUserLlm({ userId: req.user._id });
+
   const run = await startRun({
     userId: req.user._id,
     sessionId,
@@ -66,6 +72,8 @@ router.post('/', protectRoute, async (req, res) => {
     count,
     operation,
     specRef: specRef ?? null,
+    llm: userLlm,
+    explainLlm: userLlm,
   });
 
   // A run awaiting permission is a 202: the client must show the permission
@@ -90,7 +98,7 @@ router.get('/', protectRoute, async (req, res) => {
 });
 
 /**
- * GET /api/runs/stats — dashboard aggregates (docs/01_PRD.md F6).
+ * GET /api/runs/stats: dashboard aggregates (docs/01_PRD.md F6).
  *
  * Declared BEFORE /:id: Express matches in order, so with the parameter route
  * first, "stats" would be captured as an id and always 400.
@@ -104,7 +112,7 @@ router.get('/:id', protectRoute, async (req, res) => {
   if (!/^[0-9a-f]{24}$/i.test(req.params.id)) {
     return fail(res, 400, 'INVALID_ID', 'Not a valid run id');
   }
-  // Scoped by userId. A run belonging to someone else is 404, not 403 —
+  // Scoped by userId. A run belonging to someone else is 404, not 403,
   // 403 would confirm the id exists.
   const run = await getRun({ userId: req.user._id, runId: req.params.id });
   if (!run) return fail(res, 404, 'NOT_FOUND', 'Run not found');

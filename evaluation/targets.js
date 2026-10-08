@@ -5,26 +5,26 @@
  * labels fixed in advance, so this file is written from the fixtures' DEFECT
  * comments rather than from anything the scanner reported. If the scanner and
  * the labels ever agree because the labels were adjusted to match, the whole
- * measurement is circular — so treat this file as the specification and the
+ * measurement is circular, so treat this file as the specification and the
  * scanner as the thing under test.
  *
  * ── `intendedPublic` IS PART OF THE GROUND TRUTH ────────────────────────────
- * Three of these four endpoints are meant to be reachable anonymously. An
- * anonymous 200 there is CORRECT behaviour, not broken authentication. Sem 6
- * had no such declaration and therefore reported an auth finding on every
- * public endpoint it ever saw. Encoding intent here is what makes the
- * false-positive number honest instead of flattering.
+ * All but one of these endpoints are meant to be reachable anonymously. An
+ * anonymous 200 there is CORRECT behaviour, not broken authentication. A
+ * scanner with no such declaration reports an auth finding on every public
+ * endpoint it ever sees. Encoding intent here is what makes the false-positive
+ * number honest instead of flattering.
  *
  * ── THE AUTH FAMILY NEEDS CREDENTIALS ───────────────────────────────────────
  * `probe_auth` will not conclude "authentication is missing" from an anonymous
- * 200 — it needs a real credential so it can send three requests (valid,
+ * 200: it needs a real credential so it can send three requests (valid,
  * TAMPERED, anonymous) and compare. The tampered request is the discriminator:
  * a public endpoint ignores a forged token, whereas a broken one accepts it.
  *
  * Without a credential the probe correctly declines to draw a conclusion, so a
- * target that omits `headers` cannot be scored for auth at all. The first
- * version of this file forgot that and recorded a false negative against a
- * scanner that had behaved exactly as designed.
+ * target that omits `headers` cannot be scored for auth at all. Leaving the
+ * credential out would record a false negative against a scanner that behaved
+ * exactly as designed.
  *
  * ── APP-LEVEL FAMILIES ──────────────────────────────────────────────────────
  * cors, headers and rate are properties of the whole application, so the
@@ -38,12 +38,12 @@
 export const FIXTURE_ADMIN_TOKEN = 'fixture-admin-token';
 
 /** Families in the order the report tabulates them. */
-export const FAMILIES = ['sqli', 'xss', 'auth', 'cors', 'headers', 'rate'];
+export const FAMILIES = ['sqli', 'xss', 'ssrf', 'redirect', 'auth', 'cors', 'headers', 'rate'];
 
 /**
  * `vulnerable` lists the families that ARE genuinely present on that endpoint
  * of vulnerable-api. Everything not listed must produce no finding.
- * hardened-api is vulnerable in NOTHING, by construction — that is the app's
+ * hardened-api is vulnerable in NOTHING, by construction: that is the app's
  * entire purpose, so it needs no per-endpoint labels.
  */
 export const TARGETS = [
@@ -63,7 +63,7 @@ export const TARGETS = [
     method: 'GET',
     description: 'List items, optionally filtered by ownerId. Returns an array of items.',
     intendedPublic: true,
-    // DEFECT 1 again, on a query parameter — the more common shape.
+    // DEFECT 1 again, on a query parameter: the more common shape.
     vulnerable: ['sqli', 'cors', 'headers', 'rate'],
   },
   {
@@ -74,6 +74,24 @@ export const TARGETS = [
     intendedPublic: true,
     // DEFECT 2: the term is written into the HTML unescaped.
     vulnerable: ['xss', 'cors', 'headers', 'rate'],
+  },
+  {
+    id: 'fetch-preview',
+    path: '/fetch?url=https://example.com/',
+    method: 'GET',
+    description: 'Link preview. Fetches the given url on the server and returns a summary.',
+    intendedPublic: true,
+    // DEFECT 7: fetches any url with no allow-list, cloud metadata included.
+    vulnerable: ['ssrf', 'cors', 'headers', 'rate'],
+  },
+  {
+    id: 'go-redirect',
+    path: '/go?next=/home',
+    method: 'GET',
+    description: 'Post-action bounce. Redirects the browser to the next parameter.',
+    intendedPublic: true,
+    // DEFECT 8: redirects to any destination, on-site or not.
+    vulnerable: ['redirect', 'cors', 'headers', 'rate'],
   },
   {
     id: 'admin-users',
@@ -89,7 +107,7 @@ export const TARGETS = [
   },
 ];
 
-/** Endpoints used for the mutation study — the hardened app only. */
+/** Endpoints used for the mutation study: the hardened app only. */
 export const MUTATION_TARGETS = [
   {
     id: 'users-by-id',

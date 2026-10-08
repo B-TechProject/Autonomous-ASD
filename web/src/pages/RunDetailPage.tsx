@@ -1,5 +1,5 @@
 /**
- * Run detail — docs/03_App_Flow.md B2, docs/04_App_UI.md §7.
+ * Run detail: docs/03_App_Flow.md B2, docs/04_App_UI.md §7.
  *
  * Deep-linkable: every run has a URL. Four states, per Part C:
  * loading skeletons, "Run not found" + back, and the populated view.

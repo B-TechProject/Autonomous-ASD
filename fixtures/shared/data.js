@@ -5,7 +5,7 @@
  * identical response contracts, differing ONLY in their defects. If they differ
  * in any other way, a finding on one and not the other could be explained by
  * the difference rather than by the vulnerability, and the whole precision /
- * recall measurement in Chapter 4 becomes uninterpretable.
+ * recall measurement becomes uninterpretable.
  *
  * Sharing the data and the shapes here is what makes that guarantee structural
  * rather than a matter of keeping two files in sync by hand.
@@ -16,7 +16,7 @@ export const PORTS = {
   hardened: 4002,
 };
 
-/** Seeded users. `password` is stored plainly in the fixture on purpose —
+/** Seeded users. `password` is stored plainly in the fixture on purpose,
  *  these are throwaway records in a deliberately-broken test app, never real. */
 export const USERS = [
   { id: 1, username: 'alice', email: 'alice@example.com', role: 'user', password: 'alice-pw' },
@@ -33,7 +33,7 @@ export const ITEMS = [
 /** The admin token both apps accept. The hardened app CHECKS it; the vulnerable one does not. */
 export const ADMIN_TOKEN = 'fixture-admin-token';
 
-/** Creates and seeds an in-memory SQLite database. node:sqlite ships with Node 22 —
+/** Creates and seeds an in-memory SQLite database. node:sqlite ships with Node 22,
  *  no native dependency, so the fixtures install nothing. */
 export function createDb() {
   // Imported lazily so the module can be read without the sqlite flag warning.
@@ -56,7 +56,7 @@ export function createDb() {
   });
 }
 
-/** Public projection — never includes the password column. */
+/** Public projection, never includes the password column. */
 export const publicUser = (row) => ({
   id: row.id, username: row.username, email: row.email, role: row.role,
 });
@@ -77,5 +77,48 @@ export const escapeHtml = (s) =>
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
-/** No escaping at all — the vulnerable app's defect. */
+/** No escaping at all: the vulnerable app's defect. */
 export const noEscape = (s) => String(s);
+
+// ── URL-fetch and redirect helpers (defects 7 and 8) ─────────────────────────
+
+/**
+ * True for a host a server must never fetch on a client's behalf: loopback,
+ * private ranges, link-local (which includes the cloud metadata address) and
+ * the internal DNS names. The hardened /fetch checks this; the vulnerable one
+ * does not. Only what the fixtures exercise, not a full parser.
+ */
+export function isPrivateUrlHost(host) {
+  const h = String(host ?? '').split(':')[0].toLowerCase();
+  if (!h) return true;
+  if (h === 'localhost' || h === '0.0.0.0' || h === '::1') return true;
+  if (h === 'metadata.google.internal' || h.endsWith('.internal') || h.endsWith('.local')) return true;
+  if (/^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h) || /^169\.254\./.test(h)) return true;
+  if (/^172\.(1[6-9]|2\d|3[01])\./.test(h)) return true;
+  return false;
+}
+
+/** Stand-in for content a real SSRF against the cloud metadata service returns. */
+export const metadataBody = () => JSON.stringify({
+  Code: 'Success',
+  Type: 'AWS-HMAC',
+  AccessKeyId: 'ASIAFIXTUREEXAMPLE',
+  SecretAccessKey: 'wFixtureSecretKeyDoNotUse',
+  Token: 'FIXTURE-SESSION-TOKEN',
+});
+
+/** The identical, network-free preview both apps return for an allowed URL. */
+export const previewOf = (url) => ({
+  url, ok: true, status: 200, contentType: 'text/html', title: 'Fixture preview',
+});
+
+/**
+ * A redirect target that stays on this site: exactly "/" or a path beginning
+ * with a single "/" that is not "//" or "/\" (both of which a browser reads as
+ * protocol-relative and would leave the site). The hardened /go enforces this.
+ */
+export function isSafeRelativePath(next) {
+  const v = String(next ?? '');
+  if (v === '/') return true;
+  return /^\/[^/\\]/.test(v);
+}

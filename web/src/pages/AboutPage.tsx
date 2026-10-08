@@ -1,8 +1,7 @@
 /**
- * About — docs/04_App_UI.md §7.
+ * About: docs/04_App_UI.md §7.
  *
- * "Put this first in the TRUST group. It answers the examiner's questions
- * before they are asked." Opening with your limitations disarms a viva.
+ * Says what the tool covers, and what it does not, before anyone has to ask.
  */
 import { Link } from 'react-router-dom';
 import { useTools, useHealth } from '@/hooks/api';
@@ -11,6 +10,8 @@ import { Card, CardHeader, CardBody, Alert, RiskChip, Chip } from '@/components/
 const COVERED = [
   ['SQL injection', 'API8:2023', 'DB error fingerprints plus a baseline differential.'],
   ['Reflected XSS', 'API8:2023', 'A uniquely marked payload echoed unescaped into an HTML response.'],
+  ['Server-side request forgery', 'API7:2023', 'A URL parameter pointed at the cloud metadata address and an internal host, checked for a server-side fetch.'],
+  ['Open redirect', 'API7:2023', 'An off-site destination injected into a redirect parameter, read from the Location header without following it.'],
   ['Broken authentication', 'API2:2023', 'Credentials stripped and forged, compared against an authenticated baseline.'],
   ['CORS misconfiguration', 'API8:2023', 'Wildcard origin with credentials, or reflection of an arbitrary origin.'],
   ['Security headers', 'API8:2023', 'HSTS, CSP, X-Content-Type-Options, X-Frame-Options.'],
@@ -19,10 +20,10 @@ const COVERED = [
 
 const NOT_COVERED = [
   'Stored XSS, second-order injection, and anything requiring multi-step state.',
-  'Business-logic flaws — the tool has no model of what your data means.',
+  'Business-logic flaws: the tool has no model of what your data means.',
   'Authorisation between users (IDOR) beyond the single-endpoint check.',
   'Anything requiring exploitation. Detection only, by design.',
-  'Deserialisation, SSRF in the TARGET, and dependency vulnerabilities.',
+  'Blind SSRF that needs an out-of-band callback, and dependency vulnerabilities.',
 ];
 
 export function AboutPage() {
@@ -55,7 +56,7 @@ export function AboutPage() {
       </Card>
 
       <Alert tone="warning" title="A clean scan is not a guarantee of security">
-        AGENTIQ checks six families of defect on the endpoint you nominate. It does not
+        AGENTIQ checks eight families of defect on the endpoint you nominate. It does not
         replace a penetration test, a code review, or a threat model.
       </Alert>
 
@@ -104,13 +105,13 @@ export function AboutPage() {
       </Card>
 
       <Card>
-        <CardHeader title="Scoped out of Semester 7" />
+        <CardHeader title="Out of scope" />
         <CardBody>
           <ul className="space-y-1.5 text-[13px] text-ink-muted">
-            <li>• Fine-tuning any model — no GPU budget, no corpus, no time.</li>
-            <li>• Browser extension for traffic capture — orthogonal, a whole project.</li>
+            <li>• Model fine-tuning. Grounding generation in the API's own specification does the job without a training corpus.</li>
+            <li>• A browser extension for traffic capture. That is a separate product.</li>
             <li>• Graph-based stateful test chains, beyond a single auth handoff.</li>
-            <li>• A vector database. Specification retrieval is the honest form of that claim.</li>
+            <li>• A vector database. Retrieving the endpoint's declared contract is what the problem needs.</li>
             <li>• Destructive security testing. A hard ethical boundary, not a preference.</li>
           </ul>
         </CardBody>

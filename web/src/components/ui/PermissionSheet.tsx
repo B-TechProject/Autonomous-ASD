@@ -3,7 +3,7 @@
  *
  * docs/03_App_Flow.md B1: "The permission sheet appears BEFORE any packet
  * leaves the server, and network.probe is unchecked by default. This is the
- * moment the architecture becomes visible to a human — do not reduce it to a
+ * moment the architecture becomes visible to a human: do not reduce it to a
  * toast."
  *
  * This is the single most important component in the product. Everything else
@@ -25,13 +25,23 @@ const COPY: Record<RiskClass, { label: string; description: string }> = {
     label: 'Local computation',
     description: 'Parsing and evaluation only. No network access.',
   },
+  // Auto-granted, jail- and sandbox-bounded, so these never actually open the
+  // sheet. The copy exists so the map is exhaustive and any future use is honest.
+  'local.fs.read': {
+    label: 'Read the project workspace',
+    description: 'Reads files inside the one project workspace under assessment, and nowhere else.',
+  },
+  'local.process': {
+    label: 'Run the project locally',
+    description: 'Starts and stops the project as a sandboxed local process on loopback only.',
+  },
   'network.read': {
     label: 'Send benign requests',
     description: 'Ordinary requests to this host, reading the responses.',
   },
   'network.probe': {
     label: 'Send attack-indicator payloads',
-    description: 'SQL-injection and XSS indicator payloads. Detection only — never destructive.',
+    description: 'SQL-injection and XSS indicator payloads. Detection only, never destructive.',
   },
   'deploy.write': {
     label: 'Deploy infrastructure',
@@ -64,7 +74,7 @@ export function PermissionSheet({
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e: KeyboardEvent) => {
-      // Esc cancels. Enter deliberately does NOT allow (docs/04_App_UI.md §8) —
+      // Esc cancels. Enter deliberately does NOT allow (docs/04_App_UI.md §8),
       // a consent dialog you can dismiss by reflex is not consent.
       if (e.key === 'Escape') onCancel();
       if (e.key !== 'Tab' || !ref.current) return;

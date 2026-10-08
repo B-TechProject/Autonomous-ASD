@@ -1,5 +1,5 @@
 /**
- * History — docs/04_App_UI.md §7. Filterable table, row-click to detail.
+ * History: docs/04_App_UI.md §7. Filterable table, row-click to detail.
  */
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -81,7 +81,7 @@ export function HistoryPage() {
                       {/*
                         An ERRORED run is not a pass. This read
                         `failed > 0 ? 'fail' : 'pass'`, so a run where every
-                        case errored — nothing executed at all — displayed
+                        case errored, nothing executed at all, displayed
                         PASS with 0/5 beside it. A run only passes when every
                         case ran and every case passed.
                       */}
@@ -109,7 +109,7 @@ export function HistoryPage() {
 /**
  * A run passes only when every case RAN and every case passed.
  *
- * `errored` counts cases that never produced a verdict — a refused permission,
+ * `errored` counts cases that never produced a verdict: a refused permission,
  * a blocked host, a transport failure. Treating those as anything but a
  * problem would let a run that executed nothing look successful.
  */

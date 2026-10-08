@@ -1,12 +1,9 @@
 /**
- * Dashboard aggregates — docs/01_PRD.md F6.
+ * Dashboard aggregates: docs/01_PRD.md F6.
  *
- * "Every number comes from Mongo. Delete MOCK_PULSE_DATA, MOCK_AGENTS,
- * logRows, the hardcoded statCards, and the Simulation Mode badge."
- *
- * Sem 6's dashboard displayed `'2,847'`, `'142ms'`, `'98'` and `'14'` as string
- * literals in the component tree. Every figure below is an aggregation pipeline
- * you can run in a Mongo shell in front of an examiner, scoped to one user.
+ * Every figure below is an aggregation pipeline you can run yourself in a Mongo
+ * shell, scoped to one user. No number on the dashboard is a literal in the
+ * component tree.
  *
  * A NEW ACCOUNT RETURNS HONEST ZEROS. Nothing here invents a data point to
  * make a chart look alive (docs/01_PRD.md F6 acceptance criterion).
@@ -26,7 +23,7 @@ function dayKey(date) {
  * Builds the full 14-day window including days with NO runs.
  *
  * A $group alone returns only days that have data, and a chart drawn from that
- * silently compresses gaps — three runs across two weeks would look like three
+ * silently compresses gaps: three runs across two weeks would look like three
  * consecutive busy days. Zero-filling keeps the x-axis honest.
  */
 function emptyPulse(days = PULSE_DAYS, now = new Date()) {
@@ -141,7 +138,7 @@ export async function getStats({ userId, now = new Date() }) {
       testsPassed,
       testsFailed: t.testsFailed ?? 0,
       discarded: t.discarded ?? 0,
-      // null, not 0, when nothing has run — "no data" is not "0% pass rate".
+      // null, not 0, when nothing has run: "no data" is not "0% pass rate".
       passRate: testsExecuted > 0 ? Math.round((testsPassed / testsExecuted) * 1000) / 10 : null,
       medianLatencyMs,
       tokensUsed: (t.inputTokens ?? 0) + (t.outputTokens ?? 0),

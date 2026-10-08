@@ -1,8 +1,7 @@
 name: Keep warm
 
 # Free-tier hosting sleeps an idle service, and the first request after that
-# pays a cold start of 30s or more — which is a bad thing to discover while
-# standing in front of an examiner (MASTER_PROMPT Phase 15 item 6).
+# pays a cold start of 30s or more.
 #
 # A self-ping from inside the process would not help: the platform sleeps on an
 # absence of INBOUND traffic, so the request has to come from outside. This is
@@ -27,7 +26,7 @@ jobs:
           HEALTH_URL: ${{ vars.HEALTH_URL }}
         run: |
           if [ -z "$HEALTH_URL" ]; then
-            echo "HEALTH_URL is not set — nothing deployed yet. Skipping."
+            echo "HEALTH_URL is not set, nothing deployed yet. Skipping."
             exit 0
           fi
           code=$(curl -s -o /tmp/health.json -w '%{http_code}' --max-time 60 "$HEALTH_URL")

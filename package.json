@@ -1,7 +1,7 @@
 {
   "name": "agentiq-workspace",
-  "version": "2.0.0",
-  "description": "AGENTIQ workspace root",
+  "version": "1.0.0",
+  "description": "Agentic platform for API testing and security validation, where every outbound request passes through a permission-checked, SSRF-guarded, audited MCP tool layer.",
   "private": true,
   "type": "module",
   "engines": {
@@ -28,7 +28,32 @@
     "start": "npm --workspace server run start"
   },
   "devDependencies": {
-    "@vitest/coverage-v8": "^4.1.10",
     "concurrently": "10.0.5"
+  },
+  "author": "Adarsh Dwivedi",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adarshcod30/AGENTIQ.git"
+  },
+  "homepage": "https://github.com/adarshcod30/AGENTIQ#readme",
+  "bugs": {
+    "url": "https://github.com/adarshcod30/AGENTIQ/issues"
+  },
+  "keywords": [
+    "api-testing",
+    "security-testing",
+    "owasp",
+    "mcp",
+    "model-context-protocol",
+    "llm",
+    "ai-agents",
+    "ssrf",
+    "openapi"
+  ],
+  "overrides": {
+    "fast-uri": "^3.1.7",
+    "hono": "^4.13.7",
+    "qs": "^6.16.0"
   }
 }

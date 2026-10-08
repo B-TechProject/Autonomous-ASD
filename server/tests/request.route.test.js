@@ -1,16 +1,15 @@
 /**
- * /api/request/send — the API client (docs/01_PRD.md F8).
+ * /api/request/send: the API client (docs/01_PRD.md F8).
  *
  * ── WHY THIS FILE EXISTS ────────────────────────────────────────────────────
- * Until Phase 15 this route had NO tests and called unrewritten Sem 6 code:
- * controllers/request.controller.js handed the user's URL straight to axios.
- * No egress guard, no permission check, no audit row. A POST with
- * http://169.254.169.254/latest/meta-data/iam/security-credentials/ made the
- * server fetch the cloud metadata endpoint and return the body to the caller —
- * the exact attack server/src/mcp/egress.js exists to prevent, reachable
- * through the front door of the product.
+ * This route's whole job is "fetch whatever URL the user typed". Handed
+ * straight to an HTTP client, a POST with
+ * http://169.254.169.254/latest/meta-data/iam/security-credentials/ would make
+ * the server fetch the cloud metadata endpoint and return the body to the
+ * caller: the exact attack server/src/mcp/egress.js exists to prevent,
+ * reachable through the front door of the product.
  *
- * The route now goes through the `http_request` MCP tool like everything else.
+ * The route goes through the `http_request` MCP tool like everything else.
  * These tests pin that down at the HTTP boundary, where a future refactor would
  * be tempted to "just use axios, it's simpler".
  */
@@ -104,7 +103,7 @@ describe('the API client cannot be used as an SSRF proxy', () => {
   it.each(['file:///etc/passwd', 'gopher://x/', 'data:text/plain,hi'])(
     'refuses %s at the boundary, with a reason that names the scheme', async (url) => {
       // The egress guard would refuse these anyway, but a file: URL has no host
-      // so it used to be denied for want of a grant — a baffling message when
+      // so it used to be denied for want of a grant: a baffling message when
       // the real answer is that the scheme can never be allowed.
       const res = await auth(request(app).post('/api/request/send')).send({ url });
       expect(res.status).toBe(400);

@@ -3,11 +3,9 @@
  *
  * ⚠️ THE BASE URL IS READ FROM THE ENVIRONMENT.
  *
- * Sem 6 declared VITE_API_URL in .env.example and then wrote
- * `baseURL: 'http://localhost:3001/api'` in this exact file. That single line
- * is why the app could not be deployed anywhere: every build, on every host,
- * called the developer's laptop. There is a test asserting no localhost literal
- * appears here.
+ * A hardcoded `baseURL: 'http://localhost:3001/api'` would make every build, on
+ * every host, call the developer's laptop, and the app could not be deployed
+ * anywhere.
  */
 import axios, { AxiosError } from 'axios';
 
@@ -16,9 +14,9 @@ export const API_BASE_URL: string =
   import.meta.env.VITE_API_URL ?? 'http://localhost:3001/api';
 
 /**
- * A misconfigured base URL produces a 404 on EVERY call with no clue why.
- * That is what a stale Sem 6 .env did: it set VITE_API_URL without the /api
- * segment, so /auth/login resolved to http://host/auth/login. Warning at
+ * A misconfigured base URL produces a 404 on EVERY call with no clue why. The
+ * classic cause is setting VITE_API_URL without the /api segment, so
+ * /auth/login resolves to http://host/auth/login. Warning at
  * startup costs nothing and saves an hour of confused debugging.
  */
 if (import.meta.env.DEV && !/\/api\/?$/.test(API_BASE_URL)) {
@@ -28,7 +26,7 @@ if (import.meta.env.DEV && !/\/api\/?$/.test(API_BASE_URL)) {
   );
 }
 
-/** The single response envelope — docs/02_TRD.md §10. */
+/** The single response envelope: docs/02_TRD.md §10. */
 export interface ApiSuccess<T> { success: true; data: T }
 export interface ApiFailure {
   success: false;
@@ -121,6 +119,16 @@ export async function apiPost<T>(url: string, body?: unknown): Promise<T> {
 
 export async function apiDelete<T>(url: string, body?: unknown): Promise<T> {
   const { data } = await http.delete<ApiSuccess<T>>(url, { data: body });
+  return data.data;
+}
+
+export async function apiPatch<T>(url: string, body?: unknown): Promise<T> {
+  const { data } = await http.patch<ApiSuccess<T>>(url, body);
+  return data.data;
+}
+
+export async function apiPut<T>(url: string, body?: unknown): Promise<T> {
+  const { data } = await http.put<ApiSuccess<T>>(url, body);
   return data.data;
 }
 

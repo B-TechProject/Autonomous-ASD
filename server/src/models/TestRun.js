@@ -1,12 +1,12 @@
 /**
- * TestRun — the record of one run, in every terminal state.
+ * TestRun: the record of one run, in every terminal state.
  *
  * docs/02_TRD.md §9 and the state machine in docs/03_App_Flow.md B7.
  *
  * THE RULE THAT SHAPES THIS MODEL: every terminal state persists a TestRun.
- * A failed run is data, not a void. Sem 6 only stored successes, so a user who
- * hit a generation failure saw nothing in history and had no way to show anyone
- * what happened. Partial results are kept and labelled rather than discarded.
+ * A failed run is data, not a void. Storing only successes would leave a user
+ * who hit a generation failure with nothing in history and no way to show
+ * anyone what happened. Partial results are kept and labelled, never discarded.
  */
 import mongoose from 'mongoose';
 
@@ -16,9 +16,9 @@ export const RUN_STATE = {
   AWAITING_GRANT: 'AWAITING_GRANT',
   CANCELLED: 'CANCELLED',       // terminal
   GENERATING: 'GENERATING',
-  GEN_FAILED: 'GEN_FAILED',     // terminal — visible error, never a fake pass
+  GEN_FAILED: 'GEN_FAILED',     // terminal: visible error, never a fake pass
   EXECUTING: 'EXECUTING',
-  EXEC_FAILED: 'EXEC_FAILED',   // terminal — partial results kept
+  EXEC_FAILED: 'EXEC_FAILED',   // terminal: partial results kept
   SCANNING: 'SCANNING',
   EXPLAINING: 'EXPLAINING',
   COMPLETE: 'COMPLETE',         // terminal
@@ -85,7 +85,7 @@ const testRunSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
 
   state: { type: String, enum: RUN_STATES, default: RUN_STATE.DRAFT, index: true },
-  /** Every state the run passed through, with timestamps — the trace a user sees. */
+  /** Every state the run passed through, with timestamps: the trace a user sees. */
   stateHistory: [{ state: String, at: Date, note: String, _id: false }],
 
   target: {
@@ -93,7 +93,7 @@ const testRunSchema = new mongoose.Schema({
     method: { type: String, default: 'GET' },
     description: String,
     /** Load-bearing: an anonymous 200 from a deliberately public endpoint is
-     *  CORRECT, and the Sem 6 auth probe flagged every public API without it. */
+     *  CORRECT. Without this flag the auth probe would flag every public API. */
     intendedPublic: { type: Boolean, default: false },
   },
 

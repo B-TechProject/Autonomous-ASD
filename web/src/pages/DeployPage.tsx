@@ -1,5 +1,5 @@
 /**
- * Deploy — docs/01_PRD.md F5, docs/03_App_Flow.md B5.
+ * Deploy: docs/01_PRD.md F5, docs/03_App_Flow.md B5.
  *
  * The screen is built around ONE distinction, and it is the reason F5 is a
  * contribution rather than a button:
@@ -9,7 +9,7 @@
  *
  * They are separate buttons, and preflight is the prominent one. A user can
  * find out that their package.json has no start script without first consenting
- * to a deployment — which is the whole point of having risk classes at all.
+ * to a deployment, which is the whole point of having risk classes at all.
  *
  * After a successful deploy the page shows the VERIFICATION, and says plainly
  * which security families were skipped for want of an explicit grant. A partial
@@ -18,10 +18,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  UploadCloud, CheckCircle2, AlertTriangle, XCircle, Rocket, ExternalLink, ShieldCheck,
+  UploadCloud, CheckCircle2, AlertTriangle, XCircle, Rocket, ExternalLink, ShieldCheck, RotateCw,
 } from 'lucide-react';
 import {
-  useDeployConfig, usePreflight, useDeploy, useDeployments, useGrantHost,
+  useDeployConfig, usePreflight, useDeploy, useDeployments, useGrantHost, useRetryDeploy,
   type DeployInput,
 } from '@/hooks/api';
 import { PermissionSheet, type PermissionRequest } from '@/components/ui/PermissionSheet';
@@ -62,6 +62,7 @@ export function DeployPage() {
   const history = useDeployments();
 
   const [form, setForm] = useState({
+    provider: 'render',
     repo: '', branch: 'main', serviceName: '',
     runtime: 'node' as DeployInput['runtime'],
     plan: 'free' as DeployInput['plan'],
@@ -73,11 +74,14 @@ export function DeployPage() {
   const [error, setError] = useState<string | null>(null);
 
   const input = (): DeployInput => ({
+    provider: form.provider,
     repo: form.repo.trim(), branch: form.branch.trim(), serviceName: form.serviceName.trim(),
     runtime: form.runtime, plan: form.plan, region: form.region,
     buildCommand: form.buildCommand, startCommand: form.startCommand,
     envVars: parseEnv(form.envText), dryRun: form.dryRun,
   });
+
+  const providers = config.data?.providers ?? [];
 
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) =>
     setForm((f) => ({ ...f, [k]: v }));
@@ -134,7 +138,7 @@ export function DeployPage() {
         <EmptyState
           icon={<UploadCloud size={40} strokeWidth={1.5} />}
           title="The deployment agent is not configured"
-          body={`${config.data.note} Add a Render API key to server/.env and restart the server. Nothing is mocked here — without a credential there is no deployment to show.`}
+          body={`${config.data.note} Add a Render API key to server/.env and restart the server. Nothing is mocked here, without a credential there is no deployment to show.`}
         />
       </Card>
     );
@@ -148,7 +152,7 @@ export function DeployPage() {
       <div>
         <h1 className="t-h1">Deploy</h1>
         <p className="t-small mt-1 text-ink-muted">
-          Preflight is read-only. Deploying needs an explicit, confirmed grant — and once the
+          Preflight is read-only. Deploying needs an explicit, confirmed grant, and once the
           service is live, AGENTIQ tests it against the URL that just went up.
         </p>
       </div>
@@ -159,6 +163,25 @@ export function DeployPage() {
             <CardHeader title="Service" />
             <CardBody>
               <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void runPreflight(); }}>
+                {providers.length > 0 && (
+                  <Field label="Provider" htmlFor="provider"
+                    hint={
+                      providers.find((p) => p.name === form.provider)?.configured
+                        ? undefined
+                        : 'This provider has no credential configured, so a deploy will not start.'
+                    }>
+                    <Select id="provider" value={form.provider}
+                      onChange={(e) => set('provider', e.target.value)}>
+                      {providers.map((p) => (
+                        <option key={p.name} value={p.name}>
+                          {p.displayName}{p.status === 'stub' ? ' (preview)' : ''}
+                          {p.configured ? '' : ' - not configured'}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                )}
+
                 <Field label="GitHub repository" htmlFor="repo" required>
                   <Input id="repo" mono required placeholder="https://github.com/owner/repo"
                     value={form.repo} onChange={(e) => set('repo', e.target.value)} />
@@ -214,7 +237,7 @@ export function DeployPage() {
                 <div className="rounded-[6px] bg-surface-2 p-3">
                   <Checkbox id="dry" checked={form.dryRun}
                     onChange={(e) => set('dryRun', e.target.checked)}
-                    label="Dry run — render the request without sending it"
+                    label="Dry run: render the request without sending it"
                     hint="Shows the exact payload that would go to Render. No infrastructure is created." />
                 </div>
 
@@ -257,8 +280,24 @@ export function DeployPage() {
                 {history.data.deployments.map((d) => (
                   <div key={d._id} className="flex items-center gap-3 px-4 py-2.5">
                     <StateChip state={d.state} />
-                    <span className="t-mono min-w-0 flex-1 truncate text-[12.5px]">{d.serviceName}</span>
-                    <span className="t-small text-ink-subtle">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="t-mono truncate text-[12.5px]">{d.serviceName}</span>
+                        {d.provider && <Chip className="bg-surface-3 text-ink-muted">{d.provider}</Chip>}
+                      </div>
+                      {/*
+                        The deployed link, kept on every past deployment, not only
+                        on the one just finished. Without this a user who navigates
+                        away loses the URL the platform produced for them.
+                      */}
+                      {d.liveUrl && (
+                        <a href={d.liveUrl} target="_blank" rel="noreferrer noopener"
+                          className="t-mono mt-0.5 inline-flex max-w-full items-center gap-1 truncate text-[12px] font-medium text-accent hover:underline">
+                          {d.liveUrl} <ExternalLink size={11} aria-hidden />
+                        </a>
+                      )}
+                    </div>
+                    <span className="t-small shrink-0 text-ink-subtle">
                       {new Date(d.startedAt).toLocaleString()}
                     </span>
                   </div>
@@ -268,7 +307,7 @@ export function DeployPage() {
               <EmptyState
                 icon={<UploadCloud size={36} strokeWidth={1.5} />}
                 title="Nothing deployed yet"
-                body="Run a preflight first — it costs one read of your repository and catches the failures that would otherwise waste a full build."
+                body="Run a preflight first: it costs one read of your repository and catches the failures that would otherwise waste a full build."
               />
             )}
           </Card>
@@ -340,6 +379,7 @@ function DeploymentResult({ deployment, skipped }: { deployment: Deployment; ski
               ))}
             </div>
           )}
+          {deployment.diagnosis && <RetryPanel deployment={deployment} />}
         </CardBody>
       </Card>
     );
@@ -381,11 +421,100 @@ function DeploymentResult({ deployment, skipped }: { deployment: Deployment; ski
           <Alert tone="info" title="Not everything was checked">
             The automatic verification ran the read-only families only.{' '}
             <strong>{skipped.join(', ')}</strong> send attack-indicator payloads, which are never
-            granted automatically — run them yourself from{' '}
+            granted automatically: run them yourself from{' '}
             <Link to="/security" className="font-medium text-accent hover:underline">Security</Link>.
           </Alert>
         )}
       </CardBody>
     </Card>
+  );
+}
+
+/**
+ * The diagnosis and, when the fix is config the platform may set, an
+ * approval-gated retry. A code-change fix is shown as guidance with no retry
+ * button: the platform proposes it and the user applies it, never the reverse.
+ */
+function RetryPanel({ deployment }: { deployment: Deployment }) {
+  const retry = useRetryDeploy();
+  const diagnosis = deployment.diagnosis;
+  const proposal = diagnosis?.proposal;
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [freeText, setFreeText] = useState('');
+  const [approved, setApproved] = useState(false);
+
+  if (!diagnosis) return null;
+
+  const isSetEnv = proposal?.kind === 'set-env';
+  const named = proposal?.requiredEnvVars ?? [];
+
+  const envVars = (): Record<string, string> => {
+    if (named.length) return named.reduce((acc, k) => ({ ...acc, [k]: values[k] ?? '' }), {});
+    return parseEnv(freeText);
+  };
+
+  const canRetry = isSetEnv && approved && !retry.isPending
+    && (named.length ? named.every((k) => (values[k] ?? '').length > 0) : Object.keys(parseEnv(freeText)).length > 0);
+
+  const retried = retry.data?.deployment;
+
+  return (
+    <div className="space-y-3 rounded-[6px] border border-line bg-surface-2 p-3">
+      <div>
+        <p className="text-[13px] font-medium text-ink">Diagnosis: {diagnosis.classification}</p>
+        <p className="t-small mt-0.5 text-ink-muted">{diagnosis.explanation}</p>
+        <p className="t-small mt-1 text-ink">{proposal?.message ?? diagnosis.suggestion}</p>
+      </div>
+
+      {proposal?.kind === 'code-change' && (
+        <Alert tone="info" title="This needs a code change">
+          AGENTIQ does not edit your repository. Apply the change above, then deploy again.
+        </Alert>
+      )}
+
+      {isSetEnv && (
+        <>
+          {named.length > 0 ? (
+            <div className="space-y-2">
+              {named.map((k) => (
+                <Field key={k} label={k} htmlFor={`env-${k}`}>
+                  <Input id={`env-${k}`} mono value={values[k] ?? ''}
+                    onChange={(e) => setValues((v) => ({ ...v, [k]: e.target.value }))} />
+                </Field>
+              ))}
+            </div>
+          ) : (
+            <Field label="Environment variables" htmlFor="retry-env"
+              hint="One KEY=VALUE per line. Set on the service and used for the redeploy; not stored by AGENTIQ.">
+              <Textarea id="retry-env" mono rows={3} value={freeText}
+                onChange={(e) => setFreeText(e.target.value)} placeholder={'API_KEY=…'} />
+            </Field>
+          )}
+
+          <Checkbox id="retry-approve" checked={approved}
+            onChange={(e) => setApproved(e.target.checked)}
+            label="I approve setting this configuration and redeploying"
+            hint="The deploy permission is re-checked exactly as for a first deployment." />
+
+          <Button size="sm" disabled={!canRetry} loading={retry.isPending}
+            onClick={() => retry.mutate({ id: deployment._id, approved, envVars: envVars() })}>
+            <RotateCw size={15} aria-hidden /> Set config and redeploy
+          </Button>
+        </>
+      )}
+
+      {retry.error && (
+        <Alert tone="danger">
+          {retry.error instanceof ApiError ? retry.error.message : 'The retry could not start.'}
+        </Alert>
+      )}
+
+      {retried && (
+        <Alert tone={retried.state === 'COMPLETE' ? 'success' : 'info'}>
+          Retry started as a new deployment ({retried.state}).{' '}
+          {retried.error?.message ?? 'Watch it in Recent deployments below.'}
+        </Alert>
+      )}
+    </div>
   );
 }

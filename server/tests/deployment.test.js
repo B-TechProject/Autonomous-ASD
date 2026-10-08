@@ -1,5 +1,5 @@
 /**
- * Phase 13 — the Deployment Agent (docs/01_PRD.md F5).
+ * The Deployment Agent (docs/01_PRD.md F5).
  *
  * F5's acceptance criterion is not "a deployment happened". It is:
  *
@@ -35,7 +35,7 @@ import { createApp } from '../src/app.js';
 import { app as hardenedApp } from '../../fixtures/hardened-api/server.js';
 
 const API_KEY = 'rnd_test_key_abcdef123456';
-const REPO = 'https://github.com/B-TechProject/demo-api';
+const REPO = 'https://github.com/acme/demo-api';
 const SESSION = 'deploy-test';
 
 const app = createApp({ logging: false });
@@ -188,7 +188,7 @@ describe('parseGitHubRepo', () => {
   });
 });
 
-describe('preflight — read-only, and it stops a doomed deploy before it starts', () => {
+describe('preflight: read-only, and it stops a doomed deploy before it starts', () => {
   const run = async (opts = {}, input = {}) => {
     const gh = await withGitHub(opts);
     grantStore.grant({
@@ -222,7 +222,7 @@ describe('preflight — read-only, and it stops a doomed deploy before it starts
     expect(checks.find((c) => c.name === 'branch-exists').detail).toMatch(/does not exist/);
   });
 
-  it('FAILS when package.json has no start script — the commonest Render failure', async () => {
+  it('FAILS when package.json has no start script: the commonest Render failure', async () => {
     // A build that succeeds and a service that never binds a port. Catching it
     // here costs one request; catching it on Render costs a whole build.
     const { checks, ok } = await run({ packageJson: { name: 'x', scripts: { test: 'vitest' } } });
@@ -265,11 +265,11 @@ describe('preflight — read-only, and it stops a doomed deploy before it starts
     expect(checks.find((c) => c.name === 'repo-reachable').detail).toMatch(/private/);
   });
 
-  it('a permission refusal FAILS the check — it never degrades to a warn', async () => {
-    // Regression. The first version reported "could not reach GitHub" as a warn
-    // and still returned ok:true, so preflight blessed a repository it had
-    // never actually read. "We were not allowed to look" and "we looked and it
-    // is fine" must not produce the same verdict.
+  it('a permission refusal FAILS the check: it never degrades to a warn', async () => {
+    // Reporting "could not reach GitHub" as a warn while returning ok:true would
+    // let preflight bless a repository it never actually read. "We were not
+    // allowed to look" and "we looked and it is fine" must not produce the same
+    // verdict.
     const gh = await withGitHub();
     grantStore.clear(); // no network.read grant for the GitHub host
 
@@ -491,7 +491,7 @@ describe('a deployment verifies itself', () => {
     expect(dep.verification.healthy).toBe(true);
   });
 
-  it('auto-grants network.read for the deployed host ONLY — never network.probe', async () => {
+  it('auto-grants network.read for the deployed host ONLY, never network.probe', async () => {
     // The URL did not exist when the user answered the sheet, so a grant for it
     // could not have been given. Granting read for exactly that host is
     // defensible; granting permission to fire SQLi payloads is not.

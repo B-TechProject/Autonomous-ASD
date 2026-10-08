@@ -1,12 +1,11 @@
 /**
- * Regression tests for BUG-4 and the health endpoint.
+ * Boot without optional configuration, and the health endpoint.
  *
- * BUG-4: Sem 6 registered the Passport Google strategy at module top level, so
- * a fresh clone without GOOGLE_CLIENT_ID threw
+ * passport-google-oauth20 throws
  *   TypeError: OAuth2Strategy requires a clientID option
- * and the process died before binding a port. tests/setup.js deletes both Google
- * variables, so every assertion here runs against an unconfigured server — the
- * exact configuration that used to crash.
+ * when the strategy is registered without GOOGLE_CLIENT_ID, which would kill a
+ * fresh clone before it binds a port. tests/setup.js deletes both Google
+ * variables, so every assertion here runs against an unconfigured server.
  */
 import { describe, it, expect } from 'vitest';
 import request from 'supertest';
@@ -16,7 +15,7 @@ import { isGoogleOAuthConfigured } from '../src/config/passport.js';
 
 const app = createApp({ logging: false });
 
-describe('boot without optional configuration (BUG-4)', () => {
+describe('boot without optional configuration', () => {
   it('Google OAuth is genuinely unconfigured in this test run', () => {
     expect(process.env.GOOGLE_CLIENT_ID).toBeUndefined();
     expect(isGoogleOAuthConfigured()).toBe(false);
@@ -56,7 +55,7 @@ describe('GET /api/health', () => {
     const { body } = await request(app).get('/api/health');
     const names = body.data.llmProviders.map((p) => p.name).sort();
     expect(names).toEqual(['bedrock', 'groq']);
-    // Sem 6 shipped "Agents Online" as a hardcoded chip. Every flag here is derived.
+    // Nothing here is a hardcoded chip: every flag is derived from real state.
     expect(body.data.llmProviders.every((p) => p.configured === false)).toBe(true);
     expect(body.data.googleOAuth).toBe('disabled');
   });
@@ -73,7 +72,7 @@ describe('GET /api/health', () => {
    * providerOrder() silently drops a provider whose credentials or model id are
    * missing, so LLM_PRIMARY=bedrock does not mean bedrock is answering. That
    * gap ran a whole evaluation phase on the wrong provider. With nothing
-   * configured — the default test posture — the chain must be EMPTY and say so,
+   * configured, the default test posture, the chain must be EMPTY and say so,
    * rather than naming a provider that cannot serve a request.
    */
   it('reports the resolved chain, which is empty when nothing is configured', async () => {
@@ -89,7 +88,7 @@ describe('GET /api/health', () => {
     try {
       const { body } = await request(app).get('/api/health');
       expect(body.data.llmChain.order).toContain('groq');
-      // The two tasks route independently — that is the point of the table.
+      // The two tasks route independently: that is the point of the table.
       expect(body.data.llmChain.models.generation.groq).toBe('openai/gpt-oss-120b');
       expect(body.data.llmChain.models.explanation.groq).toBe('openai/gpt-oss-20b');
     } finally {

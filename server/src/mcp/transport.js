@@ -4,10 +4,9 @@
  * docs/02_TRD.md §5.4. Lets a remote MCP client drive AGENTIQ's tools over
  * HTTP rather than a local subprocess.
  *
- * SECURITY NOTE WORTH SAYING ALOUD IN THE VIVA:
- * this endpoint is authenticated, and every tool call arriving through it still
- * goes through the same withGuards() chain as an internal call — permission
- * check, schema validation, egress guard, audit. Exposing the tool layer over
+ * SECURITY NOTE: this endpoint is authenticated, and every tool call arriving
+ * through it still goes through the same withGuards() chain as an internal
+ * call: permission check, schema validation, egress guard, audit. Exposing the tool layer over
  * HTTP does not create a side channel around the controls, because the controls
  * live in the registry rather than in the route handler.
  */
@@ -39,7 +38,7 @@ export async function handleMcpRequest(req, res) {
   const sessionId = req.get('mcp-session-id');
 
   try {
-    // Existing session — hand the request to its transport.
+    // Existing session: hand the request to its transport.
     if (sessionId && sessions.has(sessionId)) {
       return await sessions.get(sessionId).handleRequest(req, res, req.body);
     }

@@ -1,9 +1,9 @@
 /**
- * Specs — docs/03_App_Flow.md B3. Import by URL or paste, then pick an
+ * Specs: docs/03_App_Flow.md B3. Import by URL or paste, then pick an
  * operation to ground a run.
  *
  * A parse failure names the offending line (docs/01_PRD.md F4), never a stack
- * trace — the server already produces that message, so the UI just shows it.
+ * trace: the server already produces that message, so the UI just shows it.
  */
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -64,7 +64,7 @@ export function SpecsPage() {
           <form onSubmit={submit} className="space-y-3">
             {mode === 'url' ? (
               <Field label="Specification URL" htmlFor="specUrl" required
-                hint="Fetched through the SSRF egress guard — private and link-local addresses are refused.">
+                hint="Fetched through the SSRF egress guard: private and link-local addresses are refused.">
                 <Input id="specUrl" mono required value={url}
                   onChange={(e) => setUrl(e.target.value)}
                   placeholder="https://petstore3.swagger.io/api/v3/openapi.json" />

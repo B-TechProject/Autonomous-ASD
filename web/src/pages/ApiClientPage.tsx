@@ -1,5 +1,5 @@
 /**
- * API Client — docs/01_PRD.md F8, docs/04_App_UI.md §7.
+ * API Client: docs/01_PRD.md F8, docs/04_App_UI.md §7.
  *
  * A Postman-like ad-hoc request page. Every request goes through the SAME
  * guarded egress path as the agents: permission-checked, SSRF-guarded, audited.

@@ -1,12 +1,12 @@
 /**
- * DEPLOYMENT AGENT — docs/01_PRD.md F5, Phase 13.
+ * DEPLOYMENT AGENT: docs/01_PRD.md F5.
  *
  * ⚠️ THIS FILE PERFORMS NO I/O. It may not import axios, fetch, node:http or any
  * HTTP client; tests/architecture.test.js fails the build if it does. Every
- * request it causes is made by an MCP tool — schema-validated, permission-checked,
- * SSRF-guarded and audited — exactly like the testing and security agents.
+ * request it causes is made by an MCP tool (schema-validated, permission-checked,
+ * SSRF-guarded and audited), exactly like the testing and security agents.
  *
- * ── WHY THIS IS A CONTRIBUTION AND NOT A DEPLOY BUTTON ──────────────────────
+ * ── WHY THIS IS MORE THAN A DEPLOY BUTTON ───────────────────────────────────
  * F5's acceptance criterion is a deployment that VERIFIES ITSELF. The flow is
  * three phases, and each phase sits in a different risk class, escalating:
  *
@@ -42,7 +42,7 @@ export const isTerminalStatus = (s) => TERMINAL_SUCCESS.has(s) || TERMINAL_FAILU
 /**
  * Values that look like a live credential being shipped into a deployment.
  *
- * Not a secret scanner — a nudge. The check reports the KEY, never the value,
+ * Not a secret scanner: a nudge. The check reports the KEY, never the value,
  * because printing the secret back at the user in a preflight report would be
  * its own small disclosure.
  */
@@ -69,22 +69,22 @@ export function parseGitHubRepo(raw) {
 const check = (name, status, detail) => ({ name, status, detail });
 
 /**
- * PHASE 1 — read-only checks, all against api.github.com.
+ * PHASE 1: read-only checks, all against api.github.com.
  *
  * Returns every check it managed to run. A check that could not be evaluated is
  * a `warn`, never a silent pass: "we could not tell" and "it is fine" are
- * different answers and the report says which one it is.
+ * different answers, and the result says which one it is.
  */
 export async function runPreflight({
   repo, branch = 'main', serviceName, runtime = 'node', envVars = {},
   runTool, context = {},
   // Overridable so the tests can drive a local fake GitHub rather than
-  // depending on the real API — and on CI having network access to it.
+  // depending on the real API, and on CI having network access to it.
   githubApi = GITHUB_API,
 }) {
   const checks = [];
 
-  // ── 1. repo format — pure local compute, no request ─────────────────────
+  // ── 1. repo format: pure local compute, no request ──────────────────────
   const parsed = parseGitHubRepo(repo);
   if (!parsed) {
     checks.push(check('repo-format', CHECK.FAIL,
@@ -94,7 +94,7 @@ export async function runPreflight({
   }
   checks.push(check('repo-format', CHECK.PASS, `${parsed.owner}/${parsed.repo}`));
 
-  // ── 2. service name — Render's constraint, checked before we waste a call ─
+  // ── 2. service name: Render's constraint, checked before we waste a call ─
   if (!/^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$/.test(String(serviceName ?? ''))) {
     checks.push(check('service-name', CHECK.FAIL,
       `"${serviceName}" is not a valid Render service name. Use lowercase letters, digits and ` +
@@ -130,7 +130,7 @@ export async function runPreflight({
       repoMeta = JSON.parse(res.body);
       checks.push(check('repo-reachable', CHECK.PASS,
         `${repoMeta.full_name} is ${repoMeta.private ? 'private' : 'public'}` +
-        `${repoMeta.private ? ' — Render will need its own GitHub authorisation to clone it' : ''}.`));
+        `${repoMeta.private ? ': Render will need its own GitHub authorisation to clone it' : ''}.`));
     } else if (res.status === 404) {
       checks.push(check('repo-reachable', CHECK.FAIL,
         `GitHub returned 404 for ${parsed.owner}/${parsed.repo}. The repository does not exist, ` +
@@ -142,7 +142,7 @@ export async function runPreflight({
   } catch (err) {
     checks.push(denied(err)
       ? check('repo-reachable', CHECK.FAIL,
-        `Not checked — AGENTIQ has no permission to read ${new URL(githubApi).host} in this session.`)
+        `Not checked: AGENTIQ has no permission to read ${new URL(githubApi).host} in this session.`)
       : check('repo-reachable', CHECK.WARN, `Could not reach GitHub: ${err.message}`));
   }
 
@@ -161,7 +161,7 @@ export async function runPreflight({
     }
   } catch (err) {
     checks.push(denied(err)
-      ? check('branch-exists', CHECK.FAIL, 'Not checked — no permission to read GitHub in this session.')
+      ? check('branch-exists', CHECK.FAIL, 'Not checked: no permission to read GitHub in this session.')
       : check('branch-exists', CHECK.WARN, `Could not check the branch: ${err.message}`));
   }
 
@@ -194,12 +194,12 @@ export async function runPreflight({
       }
     } catch (err) {
       checks.push(denied(err)
-        ? check('start-command', CHECK.FAIL, 'Not checked — no permission to read GitHub in this session.')
+        ? check('start-command', CHECK.FAIL, 'Not checked: no permission to read GitHub in this session.')
         : check('start-command', CHECK.WARN, `Could not parse package.json: ${err.message}`));
     }
   }
 
-  // ── 6. environment variables — local compute ─────────────────────────────
+  // ── 6. environment variables: local compute ──────────────────────────────
   const entries = Object.entries(envVars ?? {});
   const looksSecret = entries.filter(([, v]) => SECRET_SHAPES.some((re) => re.test(String(v))));
   if (entries.some(([k]) => k.toUpperCase() === 'PORT')) {
@@ -209,7 +209,7 @@ export async function runPreflight({
   } else if (looksSecret.length) {
     checks.push(check('env-vars', CHECK.WARN,
       `${looksSecret.length} value(s) look like live credentials (${looksSecret.map(([k]) => k).join(', ')}). ` +
-      'They will be stored by Render. That is normal for a deployment — this is a reminder, not a fault.'));
+      'They will be stored by Render. That is normal for a deployment: this is a reminder, not a fault.'));
   } else {
     checks.push(check('env-vars', CHECK.PASS,
       entries.length ? `${entries.length} variable(s) declared.` : 'None declared.'));
@@ -217,7 +217,7 @@ export async function runPreflight({
 
   return {
     checks,
-    // ok means "every check ran and none failed" — never "nothing objected".
+    // ok means "every check ran and none failed", never "nothing objected".
     ok: !checks.some((c) => c.status === CHECK.FAIL),
     needsGrant,
     parsed,
@@ -227,10 +227,10 @@ export async function runPreflight({
 const defaultSleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
 /**
- * PHASE 2 — the deploy itself. Every step is a separate audited tool call.
+ * PHASE 2: the deploy itself. Every step is a separate audited tool call.
  *
  * `dryRun` renders the mutating requests without sending them, so the whole
- * pipeline can be demonstrated — and tested — without creating real infrastructure.
+ * pipeline can be exercised (and tested) without creating real infrastructure.
  */
 export async function runDeploy({
   repo, branch = 'main', serviceName, runtime = 'node', plan = 'free', region = 'oregon',

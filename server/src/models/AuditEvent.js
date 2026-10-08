@@ -1,19 +1,18 @@
 /**
- * The audit collection — append-only by design.
+ * The audit collection, append-only by design.
  *
  * docs/02_TRD.md §5.3. Every tool invocation writes here, including denials and
- * SSRF blocks. This model plus the Tool Registry page is how the project's
- * central claim is *demonstrated* rather than asserted: an examiner can watch
- * rows appear as the demo runs.
+ * SSRF blocks. This model and the Tool Registry page together are how the
+ * project's central claim is *demonstrated* rather than asserted: you can watch
+ * rows appear while a run executes.
  *
  * IMMUTABILITY IS STRUCTURAL, NOT A CONVENTION:
  *   - no update or delete route exists anywhere in the API
  *   - the schema below refuses updates at the mongoose layer too
- * Say that out loud in the viva.
  *
  * NEVER stores raw inputs. A probe payload can contain credentials the user
  * typed into the API client, so we store a SHA-256 of the canonicalised input
- * instead — enough to prove two calls were identical, useless to an attacker
+ * instead: enough to prove two calls were identical, useless to an attacker
  * who reads the collection.
  */
 import mongoose from 'mongoose';
@@ -38,7 +37,7 @@ const auditEventSchema = new mongoose.Schema(
     riskClass: { type: String, required: true },
     targetHost: { type: String, default: null },
 
-    // sha256 of the canonicalised input — never the input itself.
+    // sha256 of the canonicalised input, never the input itself.
     inputHash: { type: String, required: true },
 
     outcome: { type: String, required: true, enum: OUTCOMES, index: true },
@@ -73,7 +72,7 @@ const MUTATIONS = [
 
 for (const op of MUTATIONS) {
   // Registered explicitly as QUERY middleware. In Mongoose 7+ updateOne and
-  // deleteOne are ambiguous — they exist as both document and query middleware —
+  // deleteOne are ambiguous: they exist as both document and query middleware,
   // and the two forms receive different arguments, which is why a `next`-style
   // hook fails with "next is not a function" on some of them. An async hook that
   // simply throws sidesteps the signature difference entirely.

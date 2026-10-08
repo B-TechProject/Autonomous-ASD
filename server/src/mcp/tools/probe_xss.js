@@ -1,5 +1,5 @@
 /**
- * probe_xss — reflected cross-site scripting.
+ * probe_xss: reflected cross-site scripting.
  *
  * docs/01_PRD.md F3. The signal is a UNIQUE marker returned verbatim in an
  * HTML-ish response. Two details make this trustworthy:
@@ -14,7 +14,7 @@ import { randomBytes } from 'node:crypto';
 import { defineTool } from '../registry.js';
 import { RISK_CLASS } from '../permissions.js';
 import { fetchGuarded } from '../egress.js';
-import { probeInputSchema, probeOutputSchema } from './_probeStub.js';
+import { probeInputSchema, probeOutputSchema } from './_probeSchema.js';
 import { xssPayloads, isReflectedUnescaped, isHtmlish, bodyToText } from '../probes/fingerprints.js';
 import {
   captureBaseline, describeBaseline, baselineIsBroken,
@@ -57,12 +57,12 @@ export default defineTool({
     try {
       baselineRes = await fetchGuarded(url, { method, headers });
     } catch (err) {
-      return { family: FAMILY, owasp: OWASP, notImplemented: false, checked: 0, findings: [],
+      return { family: FAMILY, owasp: OWASP, checked: 0, findings: [],
         error: `Baseline request failed: ${err.message}` };
     }
     const baseline = captureBaseline(baselineRes);
     if (baselineIsBroken(baseline)) {
-      return { family: FAMILY, owasp: OWASP, notImplemented: false, checked: 0, findings: [],
+      return { family: FAMILY, owasp: OWASP, checked: 0, findings: [],
         note: `Baseline is already ${baseline.status}; no claim made.` };
     }
 
@@ -80,7 +80,7 @@ export default defineTool({
         const contentType = res.headers?.['content-type'];
         if (!isReflectedUnescaped(res.body, payload.value)) continue;
 
-        // Reflected — but only dangerous where a browser will parse it as markup.
+        // Reflected, but only dangerous where a browser will parse it as markup.
         if (!isHtmlish(contentType)) continue;
 
         const text = bodyToText(res.body);
@@ -91,7 +91,7 @@ export default defineTool({
           signal:
             `The payload was returned verbatim in a ${contentType} response: ` +
             `"...${text.slice(Math.max(0, at - 30), at + payload.value.length + 30).trim()}..."`,
-          baseline: `${describeBaseline(baseline)} — marker agentiq${nonce} absent before the probe.`,
+          baseline: `${describeBaseline(baseline)}: marker agentiq${nonce} absent before the probe.`,
           explanation:
             'User input is written into the HTML response without escaping, so an attacker who ' +
             'controls this parameter can execute script in a visitor\'s browser in your origin.',
@@ -104,7 +104,7 @@ export default defineTool({
     }
 
     return findings.length
-      ? { family: FAMILY, owasp: OWASP, notImplemented: false, checked, findings }
+      ? { family: FAMILY, owasp: OWASP, checked, findings }
       : { ...cleanResult(FAMILY, OWASP, checked) };
   },
 });

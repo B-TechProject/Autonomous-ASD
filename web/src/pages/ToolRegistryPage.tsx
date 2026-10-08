@@ -1,13 +1,13 @@
 /**
- * Tool Registry — docs/03_App_Flow.md B6.
+ * Tool Registry: docs/03_App_Flow.md B6.
  *
- * "A table of all nine tools: name, description, risk class chip, and an
+ * "A table of every registered tool: name, description, risk class chip, and an
  * expandable live JSON Schema fetched from /api/mcp/tools. A note at the top:
  * 'Generated from the running server's tool registry. Nothing on this page is
  * hardcoded.'"
  *
  * That note is only honest because the server generates those schemas from the
- * Zod definitions on every request. Nothing on this page is a literal — if the
+ * Zod definitions on every request. Nothing on this page is a literal, if the
  * server registered eight tools, this page would show eight.
  */
 import { AlertTriangle, Wrench } from 'lucide-react';
@@ -44,8 +44,8 @@ export function ToolRegistryPage() {
     );
   }
 
-  // The registry is never empty in a running server — nine tools are registered
-  // at boot — so there is deliberately no empty state here.
+  // The registry is never empty in a running server: tools are registered
+  // at boot, so there is deliberately no empty state here.
   return (
     <div className="space-y-4">
       <PageHeader />

@@ -4,7 +4,9 @@
  * parseEnv is a pure function precisely so these failure paths can be exercised
  * without the test runner being killed by process.exit().
  */
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
+import dotenv from 'dotenv';
 import { parseEnv, formatEnvTable, maskValue, ENV_KEYS, envSchema } from '../src/config/env.js';
 
 const VALID = {
@@ -26,7 +28,7 @@ describe('required variables', () => {
     expect(issues.some((i) => i.path.includes('MONGO_URI'))).toBe(true);
   });
 
-  it('rejects a missing JWT_SECRET — there is no default, ever (BUG-3)', () => {
+  it('rejects a missing JWT_SECRET: there is no default, ever', () => {
     const { ok, issues } = parseEnv({ MONGO_URI: VALID.MONGO_URI });
     expect(ok).toBe(false);
     expect(issues.some((i) => i.path.includes('JWT_SECRET'))).toBe(true);
@@ -36,6 +38,30 @@ describe('required variables', () => {
     const { ok, issues } = parseEnv({ ...VALID, JWT_SECRET: 'too-short' });
     expect(ok).toBe(false);
     expect(issues.find((i) => i.path.includes('JWT_SECRET')).message).toMatch(/32 characters/);
+  });
+});
+
+describe('blank values mean unset', () => {
+  it('boots from a copied .env.example with only the required values filled in', () => {
+    // The README quick start does exactly this. A blank optional enum
+    // (LOG_LEVEL=) once made the schema reject the whole file.
+    const example = dotenv.parse(readFileSync(new URL('../../.env.example', import.meta.url)));
+    const { ok, issues } = parseEnv({ ...example, ...VALID });
+    expect(issues).toEqual([]);
+    expect(ok).toBe(true);
+  });
+
+  it('does not let a blank value fail an enum or skip a default', () => {
+    const { ok, env } = parseEnv({ ...VALID, LOG_LEVEL: '', MAIL_DRIVER: '', LLM_PRIMARY: '', CORS_ORIGIN: '' });
+    expect(ok).toBe(true);
+    expect(env.LLM_PRIMARY).toBe('bedrock');
+    expect(env.CORS_ORIGIN).toBe('http://localhost:5173');
+  });
+
+  it('still reports a blank required value as missing, by name', () => {
+    const { ok, issues } = parseEnv({ MONGO_URI: '', JWT_SECRET: VALID.JWT_SECRET });
+    expect(ok).toBe(false);
+    expect(issues.find((i) => i.path.includes('MONGO_URI')).message).toBe('MONGO_URI is required');
   });
 });
 
@@ -57,7 +83,7 @@ describe('coercion', () => {
     expect(env.EGRESS_TIMEOUT_MS).toBe(5000);
   });
 
-  it('treats the string "false" as false — z.coerce.boolean() would not', () => {
+  it('treats the string "false" as false: z.coerce.boolean() would not', () => {
     // JS truthiness makes the non-empty string "false" coerce to true, which
     // would silently enable ALLOW_PRIVATE_TARGETS for anyone who wrote it out.
     expect(parseEnv({ ...VALID, ALLOW_PRIVATE_TARGETS: 'false' }).env.ALLOW_PRIVATE_TARGETS).toBe(false);

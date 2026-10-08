@@ -1,15 +1,14 @@
 /**
- * Test Runner — docs/03_App_Flow.md B1, "the one that has to be perfect".
+ * Test Runner: docs/03_App_Flow.md B1.
  *
  * THE NON-NEGOTIABLE: the permission sheet appears BEFORE any packet leaves the
  * server, with network.probe unchecked by default. The server enforces this
- * independently — a run against an ungranted host comes back CANCELLED with
- * AWAITING_GRANT and no traffic sent — so the sheet is the human-facing half of
+ * independently (a run against an ungranted host comes back CANCELLED with
+ * AWAITING_GRANT and no traffic sent), so the sheet is the human-facing half of
  * a guarantee, not the guarantee itself.
  *
- * GENERATION FAILURE IS AN ERROR, NOT A FALLBACK. Sem 6 returned three
- * hardcoded fake cases when the LLM failed, which made a broken run look like a
- * successful one.
+ * GENERATION FAILURE IS AN ERROR, NOT A FALLBACK. Canned cases returned when the
+ * LLM fails would make a broken run look like a successful one.
  */
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -71,7 +70,7 @@ export function TestRunnerPage() {
       });
 
       // The server refused because the host is not approved for this session.
-      // NO packet has left. Show the sheet — this is the moment the
+      // NO packet has left. Show the sheet: this is the moment the
       // architecture becomes visible to a human.
       if (result.state === 'CANCELLED' && result.error?.code === 'AWAITING_GRANT') {
         setSheet({
@@ -222,7 +221,7 @@ export function TestRunnerPage() {
               <ProgressList steps={stepsFromRun(run)} />
             </Card>
 
-            {/* GEN_FAILED is a visible, named error — never a fabricated pass. */}
+            {/* GEN_FAILED is a visible, named error, never a fabricated pass. */}
             {run.state === 'GEN_FAILED' && (
               <Alert tone="danger" title="Test generation failed">
                 {run.error?.message}

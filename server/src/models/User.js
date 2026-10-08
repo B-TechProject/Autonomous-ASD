@@ -1,18 +1,18 @@
 /**
  * Unified User model.
  *
- * Sem 6 kept two collections for one concept: `users` (email+password) and
- * `gusers` (Google). That forced every read path to query both and pick a
- * winner (see the old auth.middleware.js), and it made "the same person signed
- * in two ways" unrepresentable. docs/02_TRD.md §9 collapses them into one
- * document with an authProviders array.
+ * One document per person, with an authProviders array (docs/02_TRD.md §9).
+ * Separate collections for email/password and Google accounts force every read
+ * path to query both and pick a winner, and make "the same person signed in two
+ * ways" unrepresentable.
  *
- * Migration for existing data: server/scripts/migrate-users.js
+ * Migration for data in the earlier two-collection schema (`users` + `gusers`):
+ * server/scripts/migrate-users.js
  */
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 
-/** docs/02_TRD.md §8: bcryptjs, cost 12. Sem 6 used 10. */
+/** docs/02_TRD.md §8: bcryptjs, cost 12. */
 export const BCRYPT_COST = 12;
 
 const authProviderSchema = new mongoose.Schema(
@@ -37,7 +37,7 @@ const userSchema = new mongoose.Schema(
     },
     displayName: { type: String, required: true, trim: true },
 
-    // Absent for accounts created purely through Google — that is the point of
+    // Absent for accounts created purely through Google: that is the point of
     // separating "has a password" from "is a user".
     passwordHash: { type: String, select: false },
 
@@ -58,7 +58,7 @@ const userSchema = new mongoose.Schema(
      *
      * Soft by design: an unverified user can sign in and use the product, and
      * the UI shows a persistent banner. A demo that a spam filter can lock you
-     * out of is worse than one where verification is advisory — and saying so
+     * out of is worse than one where verification is advisory, and saying so
      * plainly is better than implying an enforcement that is not there.
      *
      * A Google sign-up arrives ALREADY verified when Google says the address is
@@ -72,8 +72,7 @@ const userSchema = new mongoose.Schema(
     timestamps: true,
     toJSON: {
       // Defence in depth: even if a caller forgets .select('-passwordHash'),
-      // serialising a user must never emit the hash. Sem 6's registerUser
-      // returned the whole mongoose document, hash included.
+      // serialising a user must never emit the hash.
       transform(_doc, ret) {
         delete ret.passwordHash;
         delete ret.__v;
@@ -97,7 +96,7 @@ userSchema.methods.verifyPassword = async function verifyPassword(plain) {
  *
  * Matching is on (provider, email) rather than (provider, providerId) because a
  * user document is keyed by a unique email, so there is at most one account per
- * provider on it. This also repairs migrated records: Sem 6's `gusers`
+ * provider on it. This also repairs migrated records: the legacy `gusers`
  * collection never stored the Google account id, so migrate-users.js writes the
  * email as a placeholder providerId and the first real sign-in upgrades it to
  * the true id instead of appending a duplicate entry.
@@ -119,8 +118,8 @@ userSchema.methods.hasProvider = function hasProvider(provider) {
 /**
  * Collection name is explicit.
  *
- * Mongoose would pluralise 'User' to 'users' anyway — which is the same
- * collection Sem 6's email/password accounts already occupy. Stating it here
+ * Mongoose would pluralise 'User' to 'users' anyway, which is the same
+ * collection the legacy email/password accounts already occupy. Stating it here
  * makes that overlap deliberate and visible rather than an accident of
  * pluralisation rules, because it is what forces migrate-users.js to be an
  * in-place upgrade of existing documents instead of a blind insert.

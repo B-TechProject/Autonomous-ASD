@@ -1,10 +1,9 @@
 /**
- * Dashboard aggregates — docs/01_PRD.md F6.
+ * Dashboard aggregates: docs/01_PRD.md F6.
  *
- * The acceptance criterion is blunt: "a brand-new account shows honest zeros
- * and a call to action. Every number traces to a query you can show an
- * examiner." Sem 6 rendered '2,847' and '142ms' as string literals in the
- * component tree, so these tests exist to prove the numbers are computed.
+ * The acceptance criterion is blunt: a brand-new account shows honest zeros and
+ * a call to action, and every number traces to a query. These tests exist to
+ * prove the numbers are computed, not typed into the component tree.
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
@@ -65,7 +64,7 @@ describe('a brand-new account shows HONEST ZEROS', () => {
     expect(stats.recent).toEqual([]);
   });
 
-  it('reports passRate as NULL, not 0 — "no data" is not "0% pass"', async () => {
+  it('reports passRate as NULL, not 0: "no data" is not "0% pass"', async () => {
     // A dashboard showing 0% for an account that has never run anything is a
     // lie of a different kind. null lets the UI render a dash.
     const stats = await getStats({ userId: user._id });
@@ -75,7 +74,7 @@ describe('a brand-new account shows HONEST ZEROS', () => {
 
   it('still returns a full 14-day pulse, zero-filled', async () => {
     // A $group alone returns only days WITH data, which silently compresses
-    // gaps — three runs in two weeks would look like three busy days.
+    // gaps: three runs in two weeks would look like three busy days.
     const stats = await getStats({ userId: user._id });
     expect(stats.pulse).toHaveLength(PULSE_DAYS);
     expect(stats.pulse.every((d) => d.passed === 0 && d.failed === 0)).toBe(true);
@@ -113,7 +112,7 @@ describe('totals are computed from real runs', () => {
     expect((await getStats({ userId: user._id })).totals.medianLatencyMs).toBe(20);
   });
 
-  it('accumulates tokens and cost for the Chapter 4 cost column', async () => {
+  it('accumulates tokens and cost for the evaluation cost column', async () => {
     await seedRun({ passed: 1 });
     await seedRun({ passed: 1 });
     const stats = await getStats({ userId: user._id });

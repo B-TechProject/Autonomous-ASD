@@ -1,12 +1,12 @@
 /**
  * Email/password and Google authentication.
  *
- * Fixes carried over from the Sem 6 audit:
- *   - registerUser returned the whole mongoose document, password hash included.
- *   - loginUser console.logged the freshly minted JWT.
- *   - Registration and login queried two separate collections.
- *   - Cookies were set with secure:true / sameSite:none unconditionally, so they
- *     were silently dropped over plain http in local development.
+ *   - Responses never include the password hash (see User.toJSON).
+ *   - A freshly minted JWT is never logged.
+ *   - Registration and login share one collection.
+ *   - Cookies are secure and sameSite=none only in production. Set
+ *     unconditionally, browsers silently drop them over plain http in local
+ *     development (see cookieOptions in utils/token.js).
  */
 import { z } from 'zod';
 import { User } from '../models/User.js';
@@ -80,7 +80,7 @@ export async function registerUser(req, res) {
     verification: {
       required: true,
       emailSent: verification.sent,
-      // Non-null only outside production AND only when mail is unconfigured —
+      // Non-null only outside production AND only when mail is unconfigured,
       // see mayRevealToken() in verification.service.js.
       devVerificationUrl: verification.url,
     },
@@ -88,7 +88,7 @@ export async function registerUser(req, res) {
 }
 
 /**
- * POST /api/auth/verify — consume a token.
+ * POST /api/auth/verify: consume a token.
  *
  * Deliberately a POST. A GET would be followed by mail clients and link
  * scanners that prefetch URLs, silently burning single-use tokens before the
@@ -116,7 +116,7 @@ export async function verifyEmail(req, res) {
 }
 
 /**
- * POST /api/auth/verify/resend — issue a fresh token.
+ * POST /api/auth/verify/resend: issue a fresh token.
  *
  * Authenticated, so it resends for the signed-in account only. That removes
  * the enumeration question entirely: there is no email parameter to probe
@@ -156,7 +156,7 @@ export async function loginUser(req, res) {
   // passwordHash is select:false, so ask for it explicitly.
   const user = await User.findOne({ email }).select('+passwordHash');
 
-  // Same response whether the account is missing or the password is wrong —
+  // Same response whether the account is missing or the password is wrong,
   // otherwise this endpoint enumerates registered emails.
   const invalid = () => fail(res, 401, 'INVALID_CREDENTIALS', 'Invalid email or password');
   if (!user) return invalid();
@@ -194,8 +194,8 @@ export async function googleCallback(req, res) {
       authProviders: [],
     });
   }
-  // Linking rather than creating a second document is the whole reason the two
-  // Sem 6 collections were merged: one person, one user, many sign-in methods.
+  // Link rather than create a second document: one person, one user, many
+  // sign-in methods.
   user.linkProvider({ provider: 'google', providerId: profile.id, email });
   if (!user.avatarUrl && profile.photos?.[0]?.value) user.avatarUrl = profile.photos[0].value;
 

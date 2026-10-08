@@ -1,28 +1,30 @@
 /**
- * SECURITY AGENT — rewritten, not patched.
+ * SECURITY AGENT: docs/01_PRD.md F3.
  *
- * docs/01_PRD.md F3 is explicit: "Sem 6's version does not send payloads when
- * driven from the UI. Do not patch it; rewrite it." BUG-1 was that `testSQLi`
- * did `const modifiedBody = { ...config.body }` and then looped over its keys —
- * with `config.body === undefined` that object is `{}`, the loop ran zero
- * times, and three plain GETs went out instead of any payload. Report Figure
- * 3.7 is that bug's signature.
+ * Runs the enabled probe families against one target, sequentially, and rolls
+ * their findings up into one summary with an honest disclaimer.
  *
  * ⚠️ THIS FILE PERFORMS NO I/O. Guarded by tests/architecture.test.js.
  * Every request is made by an MCP tool: permission-checked, SSRF-guarded,
  * audited.
  *
- * SIX FAMILIES, five of them tools. Rate limiting is orchestrated here from
- * repeated `http_request` calls rather than a tenth tool, because
- * docs/01_PRD.md F1 fixes the registry at nine and every one of those requests
- * is individually audited anyway.
+ * EIGHT FAMILIES, seven of them tools. Rate limiting is orchestrated here from
+ * repeated `http_request` calls rather than its own tool, because that would be
+ * one more network tool, and every one of those requests is individually
+ * audited anyway.
  */
 import { SEVERITY } from '../mcp/probes/baseline.js';
+import {
+  makeFinding, correlateFindings, dedupeFindings, rankFindings, countBySeverity as countFindingsBySeverity,
+  CONFIDENCE, LANE,
+} from '../mcp/analysis/findings.js';
 
-/** The six families, in the order the UI shows them. */
+/** The eight families, in the order the UI shows them. */
 export const FAMILIES = [
   { key: 'sqli', tool: 'probe_sqli', label: 'SQL injection', owasp: 'API8:2023 Security Misconfiguration' },
   { key: 'xss', tool: 'probe_xss', label: 'Reflected XSS', owasp: 'API8:2023 Security Misconfiguration' },
+  { key: 'ssrf', tool: 'probe_ssrf', label: 'Server-side request forgery', owasp: 'API7:2023 Server-Side Request Forgery' },
+  { key: 'redirect', tool: 'probe_redirect', label: 'Open redirect', owasp: 'API7:2023 Server-Side Request Forgery' },
   { key: 'auth', tool: 'probe_auth', label: 'Broken authentication', owasp: 'API2:2023 Broken Authentication' },
   { key: 'cors', tool: 'probe_cors', label: 'CORS misconfiguration', owasp: 'API8:2023 Security Misconfiguration' },
   { key: 'headers', tool: 'probe_headers', label: 'Security headers', owasp: 'API8:2023 Security Misconfiguration' },
@@ -37,8 +39,8 @@ export const RATE_PROBE_REQUESTS = 8;
  *
  * A finding requires ALL of: every request succeeded, no 429 appeared, and no
  * RateLimit/Retry-After header was advertised. Sending 8 requests and seeing 8
- * successes is not by itself proof of an absent limiter — a limit of 60/min
- * would also allow all 8 — so the response headers carry most of the weight.
+ * successes is not by itself proof of an absent limiter: a limit of 60/min
+ * would also allow all 8, so the response headers carry most of the weight.
  * Severity is MEDIUM accordingly: this is an indicator, not a demonstration.
  */
 export async function probeRateLimit({ url, method, headers, runTool, context }) {
@@ -99,7 +101,7 @@ export async function probeRateLimit({ url, method, headers, runTool, context })
     checked: responses.length,
     findings: [],
     note: anyThrottled
-      ? 'The endpoint returned 429 — rate limiting is enforced.'
+      ? 'The endpoint returned 429: rate limiting is enforced.'
       : advertises
         ? 'The endpoint advertises RateLimit headers.'
         : 'Requests did not all succeed; no conclusion drawn.',
@@ -186,7 +188,86 @@ export async function runSecurityAgent({
        */
       disclaimer:
         `${results.length} checks run, ${findings.length} indicator(s) found. This is not a ` +
-        'guarantee of security — see About for what is and is not covered.',
+        'guarantee of security. See About for what is and is not covered.',
+    },
+  };
+}
+
+// ── Static lanes and the unified assessment (Phase 3) ────────────────────────
+
+/** Maps a DAST probe finding onto the shared finding shape. */
+export function dastToFinding(probeFinding, { endpoint = null } = {}) {
+  return makeFinding({
+    lane: LANE.DAST,
+    category: probeFinding.family,
+    owasp: probeFinding.owasp ?? null,
+    severity: probeFinding.severity,
+    // A probe demonstrated it against the running app: this is the confirmed end
+    // of the confidence ladder, the counterweight to a static lead.
+    confidence: CONFIDENCE.CONFIRMED,
+    title: probeFinding.explanation?.split('.')[0] ?? probeFinding.family,
+    description: probeFinding.explanation ?? '',
+    evidence: [probeFinding.payload, probeFinding.signal].filter(Boolean).join(' -> '),
+    remediation: probeFinding.remediation ?? '',
+    location: { endpoint },
+  });
+}
+
+/** The four static tools that need no running app. Runs them, collects findings. */
+export async function runStaticSecurity({ runTool, context = {} }) {
+  const lanes = ['secret_scan', 'sast_scan', 'config_scan', 'dep_audit'];
+  const findings = [];
+  const notes = [];
+  for (const tool of lanes) {
+    try {
+      const out = await runTool(tool, {}, context);
+      if (out.findings?.length) findings.push(...out.findings);
+      if (out.note) notes.push(`${tool}: ${out.note}`);
+    } catch (err) {
+      notes.push(`${tool} failed: ${err.message}`);
+    }
+  }
+  return { findings, notes };
+}
+
+/**
+ * The full security assessment: the dynamic probes against the running app AND
+ * the static lanes against the workspace, mapped to one shape, de-duplicated and
+ * correlated so a static lead and a dynamic proof about the same route become
+ * one finding. docs/10_AUTONOMOUS_PLATFORM.md §D.
+ */
+export async function runSecurityAssessment({
+  url, method = 'GET', headers = {}, body, intendedPublic = false,
+  families = FAMILIES.map((f) => f.key), runStatic = true, runTool, context = {},
+}) {
+  const endpointLabel = url ? `${method} ${new URL(url).pathname}` : null;
+
+  const dast = url
+    ? await runSecurityAgent({ url, method, headers, body, intendedPublic, families, runTool, context })
+    : { findings: [], families: [], summary: null };
+  const dastFindings = dast.findings.map((f) => dastToFinding(f, { endpoint: endpointLabel }));
+
+  const staticResult = runStatic
+    ? await runStaticSecurity({ runTool, context })
+    : { findings: [], notes: [] };
+
+  const all = correlateFindings(dedupeFindings([...dastFindings, ...staticResult.findings]));
+  const findings = rankFindings(all);
+
+  return {
+    findings,
+    dast: dast.families,
+    notes: staticResult.notes,
+    summary: {
+      total: findings.length,
+      bySeverity: countFindingsBySeverity(findings),
+      lanes: {
+        dast: dastFindings.length,
+        static: staticResult.findings.length,
+      },
+      disclaimer:
+        `${findings.length} finding(s) after correlating dynamic probes and static analysis. `
+        + 'This is not a guarantee of security. See About for what is and is not covered.',
     },
   };
 }

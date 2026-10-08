@@ -1,14 +1,14 @@
 /**
  * Database error fingerprints.
  *
- * BUG-7. Sem 6 detected SQL injection with:
+ * The naive detector is:
  *
  *     typeof res.data === "string" && res.data.toLowerCase().includes("sql")
  *
- * Two failures in one line. It missed every JSON API — the overwhelming
- * majority of what this tool will be pointed at — because an axios JSON
+ * Two failures in one line. It misses every JSON API (the overwhelming
+ * majority of what this tool will be pointed at), because a parsed JSON
  * response is an object, not a string. And "includes('sql')" matches the word
- * in ordinary prose, so a body containing "no SQL knowledge required" was a
+ * in ordinary prose, so a body containing "no SQL knowledge required" becomes a
  * SQL-injection finding.
  *
  * docs/01_PRD.md F3 asks for real fingerprints: MySQL, PostgreSQL, SQLite,
@@ -56,9 +56,9 @@ export const DB_FINGERPRINTS = [
 /**
  * Flattens any response body to searchable text.
  *
- * THIS is the fix for the JSON half of BUG-7. A driver error nested at
- * `{ error: { detail: "SQLSTATE[42000] ..." } }` is invisible to a string
- * check, so the whole structure is serialised before matching.
+ * A driver error nested at `{ error: { detail: "SQLSTATE[42000] ..." } }` is
+ * invisible to a string check, so the whole structure is serialised before
+ * matching.
  */
 export function bodyToText(body) {
   if (body === null || body === undefined) return '';
@@ -82,7 +82,7 @@ export function findDbError(body) {
   for (const { engine, pattern } of DB_FINGERPRINTS) {
     const match = text.match(pattern);
     if (match) {
-      // A short excerpt around the hit — enough to be evidence, short enough
+      // A short excerpt around the hit: enough to be evidence, short enough
       // that a huge body does not end up in the finding.
       const at = match.index ?? 0;
       const excerpt = text.slice(Math.max(0, at - 40), at + 160).trim();
@@ -96,7 +96,7 @@ export function findDbError(body) {
  * SQL injection payloads. All read-only.
  *
  * docs/01_PRD.md F3 is a hard ethical boundary: detection only, never
- * exploitation. Nothing here modifies data — no DROP, no DELETE, no UPDATE,
+ * exploitation. Nothing here modifies data: no DROP, no DELETE, no UPDATE,
  * no stacked statements. These provoke a parser error or a boolean difference
  * and nothing else.
  */
@@ -123,7 +123,7 @@ export function xssPayloads(nonce) {
   ];
 }
 
-/** True when the payload came back unescaped — the actual XSS signal. */
+/** True when the payload came back unescaped: the actual XSS signal. */
 export function isReflectedUnescaped(body, payload) {
   const text = bodyToText(body);
   if (!text.includes(payload)) return false;

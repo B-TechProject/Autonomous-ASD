@@ -1,19 +1,18 @@
 /**
- * deploy_service — the only tool that mutates infrastructure outside AGENTIQ.
+ * deploy_service: the only tool that mutates infrastructure outside AGENTIQ.
  *
- * docs/01_PRD.md F5, Phase 13. Targets Render's REST API.
+ * docs/01_PRD.md F5. Targets Render's REST API.
  *
- * WHY RENDER AND NOT APP RUNNER. Two different questions got conflated early on
- * and it is worth stating the distinction, because a viva question will find it:
+ * WHY RENDER AND NOT APP RUNNER. These are two different questions:
  *
- *   - WHERE AGENTIQ RUNS  → AWS (docs/05_AWS_ARCHITECTURE.md). Unchanged.
+ *   - WHERE AGENTIQ RUNS  → AWS (docs/05_AWS_ARCHITECTURE.md).
  *   - WHERE THE DEPLOYMENT AGENT DEPLOYS *THE USER'S* API TO → Render.
  *
  * Render is the target because F5's acceptance criterion is a deployment that
  * verifies itself, and Render exposes a synchronous deploy-status endpoint plus
  * a stable live URL within a minute or two. App Runner's create-service call
- * takes 5-10 minutes to reach RUNNING, which makes the verify step a background
- * job rather than something demonstrable in a 10-minute viva.
+ * takes 5 to 10 minutes to reach RUNNING, which would turn the verify step into
+ * a background job rather than something the user can watch happen.
  *
  * ── THE CREDENTIAL ──────────────────────────────────────────────────────────
  * RENDER_API_KEY is read from the environment INSIDE this handler. It is
@@ -34,9 +33,24 @@ import { defineTool } from '../registry.js';
 import { RISK_CLASS } from '../permissions.js';
 import { fetchGuarded } from '../egress.js';
 import { env } from '../../config/env.js';
+import { getConnectionToken } from '../../services/connections.service.js';
 
 /** Overridable so tests can point at a local fake control plane. */
 export const RENDER_API_BASE = () => env.RENDER_API_BASE ?? 'https://api.render.com/v1';
+
+/**
+ * Whose Render key to deploy with. The user's OWN connected token wins (this is
+ * a multi-tenant product: a user deploys to their own Render account), and the
+ * platform RENDER_API_KEY is the fallback for the owner or an MCP client with no
+ * user context.
+ */
+async function resolveRenderKey(userId) {
+  if (userId) {
+    const token = await getConnectionToken({ userId, provider: 'render' }).catch(() => null);
+    if (token) return token;
+  }
+  return env.RENDER_API_KEY;
+}
 
 /** Render deploy statuses that mean "stop polling". */
 export const TERMINAL_SUCCESS = new Set(['live']);
@@ -64,12 +78,12 @@ export const inputSchema = z.object({
   provider: z.enum(['render']).default('render'),
 
   action: z.enum([
-    'find_owner',     // GET  /owners            — whose account are we deploying into
-    'find_service',   // GET  /services?name=    — does it already exist
-    'create_service', // POST /services          — MUTATING
-    'trigger_deploy', // POST /services/:id/deploys — MUTATING
+    'find_owner',     // GET  /owners              whose account are we deploying into
+    'find_service',   // GET  /services?name=      does it already exist
+    'create_service', // POST /services            MUTATING
+    'trigger_deploy', // POST /services/:id/deploys  MUTATING
     'deploy_status',  // GET  /services/:id/deploys/:deployId
-    'service_info',   // GET  /services/:id      — for the live URL
+    'service_info',   // GET  /services/:id        for the live URL
   ]),
 
   /* Present so the audit row records WHICH control plane was contacted. */
@@ -169,7 +183,7 @@ const unwrap = (rows, key) =>
 /**
  * Renders a mutating request WITHOUT sending it.
  *
- * This is not a mock — `dryRun: true` rides on the result and the body is the
+ * This is not a mock: `dryRun: true` rides on the result and the body is the
  * exact payload that would go on the wire, so no caller can read it as a
  * deployment that happened. envVars VALUES are replaced with «set»: the plan
  * has to be reviewable without printing the caller's secrets back at them.
@@ -186,7 +200,7 @@ export function renderDryRun(input, target, body) {
         : body,
     },
     message:
-      `DRY RUN — nothing was sent. This is the request that would go to ${target}. ` +
+      `DRY RUN: nothing was sent. This is the request that would go to ${target}. ` +
       'No infrastructure was changed.',
   };
 }
@@ -202,15 +216,15 @@ export default defineTool({
   inputSchema,
   outputSchema,
 
-  async handler(input) {
+  async handler(input, context) {
     const base = (input.baseUrl ?? RENDER_API_BASE()).replace(/\/+$/, '');
-    const apiKey = env.RENDER_API_KEY;
+    const apiKey = await resolveRenderKey(context?.userId);
 
     if (!apiKey) {
       // An honest unconfigured state, not a fabricated success.
       throw new DeployError(
-        'RENDER_API_KEY is not configured, so no deployment can be attempted. Add it to ' +
-        'server/.env (Render dashboard → Account Settings → API Keys).',
+        'No Render credential is available, so no deployment can be attempted. Connect your Render '
+        + 'account in Settings, or set RENDER_API_KEY in the server environment.',
         'DEPLOY_NOT_CONFIGURED',
       );
     }
@@ -340,7 +354,7 @@ export default defineTool({
         };
       }
 
-      /* c8 ignore next 3 — Zod's enum already refuses anything else. */
+      /* c8 ignore next 3: Zod's enum already refuses anything else. */
       default:
         throw new DeployError(`Unsupported action: ${input.action}`, 'VALIDATION_ERROR');
     }

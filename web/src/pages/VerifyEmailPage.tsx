@@ -1,11 +1,11 @@
 /**
- * /verify?token=… — the page the emailed link opens.
+ * /verify?token=…: the page the emailed link opens.
  *
  * The link is a GET that a human clicks, but the CONSUMPTION is a POST from
  * here: mail clients and corporate link scanners prefetch URLs, and a GET
  * endpoint would burn the single-use token before the recipient ever saw it.
  *
- * It works whether or not the visitor is signed in — people open mail on a
+ * It works whether or not the visitor is signed in: people open mail on a
  * different device from the one they registered on.
  */
 import { useEffect, useRef, useState } from 'react';

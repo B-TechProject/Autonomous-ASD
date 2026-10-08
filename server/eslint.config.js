@@ -37,7 +37,7 @@ export default [
     },
     rules: {
       // caughtErrors defaults to 'all' in ESLint 9, and argsIgnorePattern does
-      // NOT cover catch clauses — they need their own pattern. Without this,
+      // NOT cover catch clauses: they need their own pattern. Without this,
       // `catch (_err)` is still reported as unused.
       'no-unused-vars': [
         'error',

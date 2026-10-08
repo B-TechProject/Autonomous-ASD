@@ -1,9 +1,9 @@
 /**
- * Deployment — docs/02_TRD.md §9.
+ * Deployment: docs/02_TRD.md §9.
  *
  * The record that makes F5 a contribution rather than a button: it links a
  * deployment to the test run and security scan that were executed against the
- * resulting live URL. docs/01_PRD.md F5 — "A deployment that verifies itself is
+ * resulting live URL. docs/01_PRD.md F5: "A deployment that verifies itself is
  * a genuine contribution; a deploy button is not."
  */
 import mongoose from 'mongoose';
@@ -42,6 +42,16 @@ const deploymentSchema = new mongoose.Schema({
   serviceId: { type: String, default: null },
   deployId: { type: String, default: null },
   liveUrl: { type: String, default: null },
+
+  /**
+   * Failure diagnosis (deploy/diagnose.js): classification, explanation, a
+   * proposed fix, and a `proposal` (deploy/retry.js) saying whether AGENTIQ can
+   * retry this by setting config, or whether the user must change code first.
+   */
+  diagnosis: { type: mongoose.Schema.Types.Mixed, default: null },
+
+  /** When this deployment is a retry, the deployment it was retrying. */
+  retryOf: { type: mongoose.Schema.Types.ObjectId, ref: 'Deployment', default: null },
 
   /**
    * The whole point of F5: the runs executed against the LIVE url after the

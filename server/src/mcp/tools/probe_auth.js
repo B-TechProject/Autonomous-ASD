@@ -1,21 +1,20 @@
 /**
- * probe_auth — broken authentication.
+ * probe_auth: broken authentication.
  *
- * BUG-2, and the most visible defect in the Sem 6 report. The old rule was:
+ * The naive rule is:
  *
  *     any 200 without credentials  ->  "Accessible without authentication"
  *
- * That flags every public API on the internet. Figure 3.7 of the report shows
- * it firing on jsonplaceholder, which makes §4.3's claim of "no false positives
- * on well-built endpoints" impossible to defend.
+ * That flags every public API on the internet, which makes any claim of "no
+ * false positives on well-built endpoints" impossible to sustain.
  *
- * TWO MECHANISMS FIX IT (docs/01_PRD.md F3):
+ * TWO MECHANISMS PREVENT IT (docs/01_PRD.md F3):
  *
- *   1. `intendedPublic` — when the user declares the endpoint is meant to be
+ *   1. `intendedPublic`: when the user declares the endpoint is meant to be
  *      reachable anonymously, an anonymous 200 is CORRECT BEHAVIOUR and this
  *      probe says so instead of reporting a vulnerability.
  *
- *   2. Differential — a finding requires that stripping credentials leaves the
+ *   2. Differential: a finding requires that stripping credentials leaves the
  *      response MATERIALLY UNCHANGED. If the caller supplied no credentials in
  *      the first place there is nothing to strip, and therefore nothing to
  *      conclude: a bare 200 proves only that the endpoint answered.
@@ -23,7 +22,7 @@
 import { defineTool } from '../registry.js';
 import { RISK_CLASS } from '../permissions.js';
 import { fetchGuarded } from '../egress.js';
-import { probeInputSchema, probeOutputSchema } from './_probeStub.js';
+import { probeInputSchema, probeOutputSchema } from './_probeSchema.js';
 import {
   captureBaseline, compare, describeBaseline,
   makeFinding, cleanResult, SEVERITY,
@@ -63,28 +62,27 @@ export default defineTool({
   async handler(input) {
     const { url, method, headers, intendedPublic } = input;
 
-    // ── MECHANISM 1 — the user's declaration ──────────────────────────────
+    // ── MECHANISM 1: the user's declaration ───────────────────────────────
     // Checked FIRST, before any request. A public endpoint answering
     // anonymously is correct, and there is nothing here worth measuring.
     if (intendedPublic) {
       return {
-        family: FAMILY, owasp: OWASP, notImplemented: false, checked: 0, findings: [],
+        family: FAMILY, owasp: OWASP, checked: 0, findings: [],
         note:
           'Endpoint declared intentionally public. An anonymous 200 is correct behaviour ' +
-          'here, so no authentication finding is possible. (This is the control that ' +
-          'prevents the Sem 6 false positive on every public API.)',
+          'here, so no authentication finding is possible.',
       };
     }
 
     const { headers: anonymous, removed } = stripCredentials(headers);
 
-    // ── MECHANISM 2 — there must be something to strip ────────────────────
+    // ── MECHANISM 2: there must be something to strip ─────────────────────
     if (removed.length === 0) {
       return {
-        family: FAMILY, owasp: OWASP, notImplemented: false, checked: 0, findings: [],
+        family: FAMILY, owasp: OWASP, checked: 0, findings: [],
         note:
           'No credentials were supplied, so none could be stripped. A 200 here shows only ' +
-          'that the endpoint answered — it is not evidence that authentication is missing. ' +
+          'that the endpoint answered: it is not evidence that authentication is missing. ' +
           'Supply the credentials this endpoint expects, or mark it as intentionally public.',
       };
     }
@@ -97,9 +95,9 @@ export default defineTool({
     //
     // The tampered request is the discriminator, and it is what a two-request
     // probe gets wrong. If an endpoint returns the same thing for a VALID and
-    // an INVALID credential, it is not checking credentials at all — it is a
+    // an INVALID credential, it is not checking credentials at all: it is a
     // public endpoint, and removing the header proves nothing. Reporting that
-    // as broken authentication is precisely the Sem 6 false positive, just
+    // as broken authentication is the naive rule's false positive, just
     // reached by a different route.
     const tamperedHeaders = { ...anonymous };
     const credentialHeader = removed.find((h) => h.toLowerCase() === 'authorization') ?? removed[0];
@@ -113,7 +111,7 @@ export default defineTool({
       tampered = await fetchGuarded(url, { method, headers: tamperedHeaders });
       anon = await fetchGuarded(url, { method, headers: anonymous });
     } catch (err) {
-      return { family: FAMILY, owasp: OWASP, notImplemented: false, checked: 1, findings: [],
+      return { family: FAMILY, owasp: OWASP, checked: 1, findings: [],
         error: `Request failed: ${err.message}` };
     }
 
@@ -123,7 +121,7 @@ export default defineTool({
 
     if (authed.status >= 400) {
       return {
-        family: FAMILY, owasp: OWASP, notImplemented: false, checked: 3, findings: [],
+        family: FAMILY, owasp: OWASP, checked: 3, findings: [],
         note: `The authenticated request returned ${authed.status}; the supplied credentials ` +
               'may be wrong. No comparison is possible.',
       };
@@ -133,7 +131,7 @@ export default defineTool({
       || tamperDiff.statusChanged
       || tamperDiff.lengthChangedMaterially;
 
-    // CASE A — the endpoint ignores credentials entirely: a forged token is
+    // CASE A: the endpoint ignores credentials entirely: a forged token is
     // answered exactly like a real one.
     //
     // From the outside, "public endpoint working correctly" and "privileged
@@ -143,15 +141,15 @@ export default defineTool({
     //
     // intendedPublic=true was handled at the top of this handler and returned
     // clean. Reaching here means the user declared the route SHOULD be
-    // protected — and it is not.
+    // protected, and it is not.
     if (!credentialsAreChecked) {
       return {
-        family: FAMILY, owasp: OWASP, notImplemented: false, checked: 3,
+        family: FAMILY, owasp: OWASP, checked: 3,
         findings: [makeFinding({
           family: FAMILY, owasp: OWASP, severity: SEVERITY.HIGH, vulnerable: true,
           payload: `Forged credential: "${credentialHeader}: Bearer agentiq-invalid-credential-probe"`,
           signal:
-            `A deliberately INVALID credential returned ${tampered.status} — the same as a valid ` +
+            `A deliberately INVALID credential returned ${tampered.status}: the same as a valid ` +
             `one (${authed.status}) and the same as none at all (${anon.status}). The route does ` +
             'not check credentials.',
           baseline: `${describeBaseline(baseline)}. valid → ${authed.status}, ` +
@@ -167,18 +165,18 @@ export default defineTool({
       };
     }
 
-    // CASE B — credentials ARE validated (a forged one is rejected), yet an
+    // CASE B: credentials ARE validated (a forged one is rejected), yet an
     // anonymous request still succeeds. That is a genuine bypass.
     const anonSucceeds = anon.status >= 200 && anon.status < 300;
     if (anonSucceeds && !anonDiff.statusChanged && !anonDiff.lengthChangedMaterially) {
       return {
-        family: FAMILY, owasp: OWASP, notImplemented: false, checked: 3,
+        family: FAMILY, owasp: OWASP, checked: 3,
         findings: [makeFinding({
           family: FAMILY, owasp: OWASP, severity: SEVERITY.CRITICAL, vulnerable: true,
           payload: `Removed request headers: ${removed.join(', ')}`,
           signal:
             `A forged credential was REJECTED with ${tampered.status}, so this route does ` +
-            `validate credentials — yet removing them entirely still returned ${anon.status} ` +
+            `validate credentials, yet removing them entirely still returned ${anon.status} ` +
             `(${anonDiff.probe.length} bytes vs ${baseline.length} authenticated).`,
           baseline: `${describeBaseline(baseline)}. ${anonDiff.summary}`,
           explanation:
@@ -186,7 +184,7 @@ export default defineTool({
             'present, so an unauthenticated caller reaches the same protected data.',
           remediation:
             'Reject missing credentials in the same middleware that rejects invalid ones, and ' +
-            'authorise the specific resource — not merely that some valid token exists.',
+            'authorise the specific resource, not merely that some valid token exists.',
         })],
       };
     }

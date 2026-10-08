@@ -18,7 +18,7 @@ jobs:
 
     # A real MongoDB, already running before the job starts.
     #
-    # The alternative — mongodb-memory-server — downloads a mongod binary on
+    # The alternative, mongodb-memory-server, downloads a mongod binary on
     # first use. That caches fine on a developer machine but on a fresh runner
     # it is a network download on the critical path, and it is what made the
     # first three CI runs fail while the identical suite passed locally.
@@ -66,7 +66,7 @@ jobs:
 
       # Runs the server suite again under v8 instrumentation and FAILS the build
       # if src/mcp/** or src/agents/** drops below the 70% gate in
-      # docs/02_TRD.md §11. Enabled in Phase 15, when the trees were complete.
+      # docs/02_TRD.md §11.
       - name: Coverage gate (mcp/** and agents/** >= 70%)
         run: npm --workspace server run test:coverage
         env:
@@ -81,6 +81,6 @@ jobs:
         if: always()
         run: |
           echo "### Architecture guard" >> "$GITHUB_STEP_SUMMARY"
-          echo "Agents must perform no I/O — they may only call MCP tools." >> "$GITHUB_STEP_SUMMARY"
+          echo "Agents must perform no I/O: they may only call MCP tools." >> "$GITHUB_STEP_SUMMARY"
           echo "Enforced by server/tests/architecture.test.js, which fails the" >> "$GITHUB_STEP_SUMMARY"
           echo "build if axios/fetch/http.request appears under server/src/agents/**." >> "$GITHUB_STEP_SUMMARY"

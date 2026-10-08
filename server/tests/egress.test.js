@@ -100,7 +100,7 @@ describe('scheme allow-list', () => {
   });
 });
 
-describe('blocked targets — one per range', () => {
+describe('blocked targets: one per range', () => {
   it.each([
     ['http://127.0.0.1/', 'loopback'],
     ['http://10.0.0.1/', 'RFC1918 10/8'],
@@ -179,6 +179,17 @@ describe('redirects are re-validated at every hop', () => {
     });
   });
 
+  it('followRedirects:false returns the raw 3xx with its Location intact', async () => {
+    // The open-redirect probe relies on this: read where the server WOULD send
+    // us without chasing a destination that may not resolve.
+    await withPrivateTargets(async () => {
+      const res = await fetchGuarded(`${base}/redirect-once`, { followRedirects: false });
+      expect(res.status).toBe(302);
+      expect(res.headers.location).toBe('/ok');
+      expect(res.redirects).toHaveLength(0);
+    });
+  });
+
   it('REFUSES a redirect chain ending at the metadata endpoint', async () => {
     // This is the bypass that defeats a guard which only checks the first URL.
     // ALLOW_PRIVATE_TARGETS lets hop 1 through; hop 2 must still be refused,
@@ -188,7 +199,7 @@ describe('redirects are re-validated at every hop', () => {
     try {
       const err = await fetchGuarded(`${base}/redirect-to-metadata`).catch((e) => e);
       expect(err).toBeInstanceOf(EgressError);
-      // Refused at hop 1 with the hatch closed — the target itself is loopback.
+      // Refused at hop 1 with the hatch closed: the target itself is loopback.
       expect(err.code).toBe(EGRESS_ERROR.BLOCKED_IP);
     } finally { env.ALLOW_PRIVATE_TARGETS = prev; }
   });
@@ -285,7 +296,7 @@ describe('ALLOW_PRIVATE_TARGETS escape hatch', () => {
     });
   });
 
-  it('is ignored in production even if set — defence in depth', async () => {
+  it('is ignored in production even if set: defence in depth', async () => {
     const prevEnv = env.NODE_ENV;
     const prevFlag = env.ALLOW_PRIVATE_TARGETS;
     env.NODE_ENV = 'production';
@@ -305,12 +316,12 @@ describe('ALLOW_PRIVATE_TARGETS escape hatch', () => {
 
 
 /**
- * REGRESSION — the IP-pinning path, exercised through a real HOSTNAME.
+ * REGRESSION: the IP-pinning path, exercised through a real HOSTNAME.
  *
  * Every other test in this suite targets 127.0.0.1, and Node skips the `lookup`
- * callback entirely for an IP literal. That meant the pinning override — the
+ * callback entirely for an IP literal. That meant the pinning override: the
  * mechanism that defeats DNS rebinding, and the single most important line in
- * egress.js — was never actually executed by the suite.
+ * egress.js: was never actually executed by the suite.
  *
  * It was wrong. Node >= 20 enables autoSelectFamily by default, which calls a
  * custom lookup with { all: true } and expects an ARRAY of { address, family };
@@ -318,7 +329,7 @@ describe('ALLOW_PRIVATE_TARGETS escape hatch', () => {
  * to a hostname failed with "Invalid IP address: undefined".
  *
  * This block uses its own DUAL-STACK server, because "localhost" resolves to
- * ::1 first on macOS and to 127.0.0.1 first elsewhere — binding one family
+ * ::1 first on macOS and to 127.0.0.1 first elsewhere: binding one family
  * would make the test pass or fail depending on the machine.
  */
 describe('IP pinning works for a hostname, not just an IP literal', () => {
@@ -379,7 +390,7 @@ describe('IP pinning works for a hostname, not just an IP literal', () => {
  * THE ESCAPE HATCH MUST NOT UNLOCK THE METADATA RANGE.
  *
  * ALLOW_PRIVATE_TARGETS exists so the fixture apps on 127.0.0.1 can be tested.
- * It used to lift EVERY address rule, including 169.254.0.0/16 — so with the
+ * It used to lift EVERY address rule, including 169.254.0.0/16, so with the
  * flag on, a user-supplied
  * `http://169.254.169.254/latest/meta-data/iam/security-credentials/` was
  * fetched by the server and its body handed back. On a laptop that fails to
@@ -387,7 +398,7 @@ describe('IP pinning works for a hostname, not just an IP literal', () => {
  * task role's credentials.
  *
  * config/env.js refuses the flag when NODE_ENV=production, but that only checks
- * the value read at BOOT — this suite and the evaluation harness set
+ * the value read at BOOT: this suite and the evaluation harness set
  * env.ALLOW_PRIVATE_TARGETS at runtime and bypass it completely. So the rule
  * has to be one the flag cannot reach.
  */
@@ -414,7 +425,7 @@ describe('ALLOW_PRIVATE_TARGETS never unlocks the cloud metadata range', () => {
         .catch((e) => e);
       expect(err).toBeInstanceOf(EgressError);
       // isSsrfBlock is what makes the audit row read `blocked_ssrf` rather than
-      // a generic error — those rows are the most persuasive evidence the
+      // a generic error: those rows are the most persuasive evidence the
       // guard is live.
       expect(err.isSsrfBlock).toBe(true);
     });

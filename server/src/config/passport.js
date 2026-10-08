@@ -1,16 +1,12 @@
 /**
- * Google OAuth strategy — registered LAZILY.
+ * Google OAuth strategy, registered LAZILY.
  *
- * This file exists because of BUG-4. Sem 6 ran
+ * passport-google-oauth20 throws `TypeError: OAuth2Strategy requires a
+ * clientID option` when clientID is undefined. Registering the strategy at
+ * module top level would therefore kill a fresh clone with no Google
+ * credentials before it even binds a port.
  *
- *     passport.use(new GoogleStrategy({ clientID: process.env.GOOGLE_CLIENT_ID, ... }))
- *
- * at module top level in server.js. passport-google-oauth20 throws
- * `TypeError: OAuth2Strategy requires a clientID option` when clientID is
- * undefined, so a fresh clone with no Google credentials died on boot before
- * binding a port. An examiner cloning the repo hit that within thirty seconds.
- *
- * The strategy is now registered only when BOTH credentials are present.
+ * The strategy is registered only when BOTH credentials are present.
  * Without them the server boots fully and Google routes return a clear 503;
  * every other feature works.
  */
@@ -33,7 +29,7 @@ export function isGoogleOAuthConfigured() {
 export function configurePassport() {
   if (!isGoogleOAuthConfigured()) {
     logger.warn(
-      'Google OAuth not configured (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET absent) — ' +
+      'Google OAuth not configured (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET absent): ' +
         'sign-in with Google is disabled. Every other feature is unaffected.',
     );
     return false;
@@ -47,8 +43,8 @@ export function configurePassport() {
       {
         clientID: env.GOOGLE_CLIENT_ID,
         clientSecret: env.GOOGLE_CLIENT_SECRET,
-        // From config, never hardcoded to localhost — Sem 6 pinned this to
-        // http://localhost:3001, which is why the app could not be deployed.
+        // From config, never hardcoded: a localhost callback URL would make the
+        // app impossible to deploy.
         callbackURL: `${env.API_BASE_URL}/api/auth/google/callback`,
         scope: ['profile', 'email'],
       },

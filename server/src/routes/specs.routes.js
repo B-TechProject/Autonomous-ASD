@@ -1,5 +1,5 @@
 /**
- * /api/specs — import and browse OpenAPI specifications.
+ * /api/specs: import and browse OpenAPI specifications.
  *
  * docs/02_TRD.md §10, docs/03_App_Flow.md B3.
  */
@@ -30,7 +30,7 @@ const importSchema = z.union([
 ]);
 
 /**
- * POST /api/specs/import — by URL or by pasted/uploaded text.
+ * POST /api/specs/import: by URL or by pasted/uploaded text.
  *
  * A URL is fetched through the http_request TOOL, so the egress guard applies:
  * importing "http://169.254.169.254/latest/meta-data/" is refused before a
@@ -103,7 +103,7 @@ router.get('/:id', protectRoute, async (req, res) => {
 });
 
 /**
- * GET /api/specs/:id/operations/:index/auth — what credentials this operation
+ * GET /api/specs/:id/operations/:index/auth: what credentials this operation
  * declares it needs, so the run form can ask for the right header.
  */
 router.get('/:id/operations/:index/auth', protectRoute, async (req, res) => {

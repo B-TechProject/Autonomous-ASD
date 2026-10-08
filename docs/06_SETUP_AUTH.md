@@ -1,7 +1,7 @@
-# Setting up authentication
+# 06 · Authentication setup
 
 Two independent things. Google sign-in needs a Google Cloud project; verification
-email needs a mail sender. Neither blocks the app from running — without them the
+email needs a mail sender. Neither blocks the app from running, without them the
 Google button returns a clear 503 and the verification link goes to the server log.
 
 ---
@@ -11,12 +11,12 @@ Google button returns a clear 503 and the verification link goes to the server l
 ### Why the credentials must be yours
 
 An OAuth client belongs to the Google account that created it. Whoever owns the project
-controls the consent screen, sees the usage, and can revoke the client at any moment.
-The credentials currently in `server/.env` belong to someone else's account, so:
+controls the consent screen, sees the usage, and can revoke the client at any moment. With
+someone else's client:
 
 - you cannot change the redirect URIs when you deploy;
 - you cannot add test users;
-- if they delete the project, your sign-in stops working — possibly during a viva.
+- if they delete the project, your sign-in stops working without warning.
 
 Create your own. It takes about ten minutes and costs nothing.
 
@@ -47,14 +47,20 @@ This is the page users see when they click "Continue with Google".
    - `.../auth/userinfo.profile`
 
    Nothing else. AGENTIQ reads your email address, name and avatar; requesting more
-   would be both unnecessary and a question you would have to answer in a viva.
+   would be unnecessary, and scopes beyond these basic ones pull the app into Google's
+   verification review.
 6. **Save and Continue**.
 7. **Test users** → **Add Users** → add your own address, and any address that needs to
-   sign in before publishing (your guide's, an examiner's).
+   sign in before publishing (a teammate's, a reviewer's).
 
    While the app is in **Testing**, only listed test users can sign in. Everyone else
    gets `Error 403: access_denied`. This is the single most common Google OAuth
    surprise, and it is why the list matters.
+
+   The list caps at 100 users. Because AGENTIQ requests only the non-sensitive `profile`
+   and `email` scopes, you can lift that limit by publishing the app (**Google Auth
+   Platform → Audience → Publish app**) without any scope verification review. The account
+   that owns the project can always sign in, even while testing.
 8. **Save and Continue** → **Back to Dashboard**.
 
 ### 3 · Create the OAuth client
@@ -74,7 +80,7 @@ This is the page users see when they click "Continue with Google".
    http://localhost:3001/api/auth/google/callback
    ```
 
-   This must match **byte for byte** — scheme, host, port, path. Google compares the
+   This must match **byte for byte**: scheme, host, port, path. Google compares the
    whole string, so a trailing slash or `127.0.0.1` instead of `localhost` fails with
    `Error 400: redirect_uri_mismatch`.
 
@@ -96,7 +102,7 @@ GOOGLE_CLIENT_ID=<your client id>.apps.googleusercontent.com
 GOOGLE_CLIENT_SECRET=<your client secret>
 ```
 
-No quotes needed. Restart the server — `.env` is read at boot and nodemon does not
+No quotes needed. Restart the server: `.env` is read at boot and nodemon does not
 watch it.
 
 ### 5 · Check it
@@ -110,7 +116,7 @@ and click **Continue with Google**.
 
 ### When you deploy
 
-Add the production URLs alongside the local ones — do not replace them, or local
+Add the production URLs alongside the local ones: do not replace them, or local
 development stops working:
 
 | Field | Add |
@@ -134,20 +140,19 @@ And set `API_BASE_URL` and `APP_BASE_URL` in the production environment to match
 1. The browser goes to Google; the password is typed on **Google's** page, never on ours.
 2. Google redirects to `/api/auth/google/callback` with a one-time code.
 3. The server exchanges it for the profile, finds or creates the user, and **links** the
-   Google provider — so signing in with Google on an address that already has a password
+   Google provider, so signing in with Google on an address that already has a password
    joins the same account rather than creating a second one.
 4. A JWT is minted and the browser is sent to `/google-success`, which stores the token
    and immediately clears it from the URL so it does not linger in history.
-5. The account is marked verified, because Google has already proved ownership — but only
+5. The account is marked verified, because Google has already proved ownership, but only
    when Google's own `email_verified` flag is not false.
 
 ---
 
 ## Part 2 · Verification email over Gmail SMTP
 
-Gmail sends to **any** recipient and needs no domain, which is why it suits a demo where
-an examiner may register with their own address. (Resend's free tier only delivers to the
-account owner — see `.env.example`.)
+Gmail sends to **any** recipient and needs no domain, so anyone can register with their own
+address. (Resend's free tier only delivers to the account owner; see `.env.example`.)
 
 ### 1 · Enable 2-Step Verification
 
@@ -158,7 +163,7 @@ App passwords do not exist without it. <https://myaccount.google.com/security> �
 
 1. Go to <https://myaccount.google.com/apppasswords>.
 2. Name it `AGENTIQ` → **Create**.
-3. Copy the 16 characters. Google shows them as four groups — `abcd efgh ijkl mnop`.
+3. Copy the 16 characters. Google shows them as four groups: `abcd efgh ijkl mnop`.
    Paste them exactly; the spaces are stripped for you.
 
 You cannot view it again after closing the dialog, so if you lose it, delete the entry
@@ -214,4 +219,4 @@ Both are optional by construction:
   outside production the verification link is returned so you can continue.
 
 Verification is **soft**: an unverified account can sign in and use every feature. That is
-a deliberate trade — see `README.md` under Known limitations.
+a deliberate trade: see `README.md` under Known limitations.

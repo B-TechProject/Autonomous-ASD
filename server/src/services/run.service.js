@@ -1,5 +1,5 @@
 /**
- * Run orchestration — the state machine in docs/03_App_Flow.md B7.
+ * Run orchestration: the state machine in docs/03_App_Flow.md B7.
  *
  *          DRAFT
  *            │ submit
@@ -14,8 +14,7 @@
  * TWO RULES THIS FILE EXISTS TO ENFORCE:
  *
  *  1. EVERY TERMINAL STATE PERSISTS A TestRun. A failed run is data, not a
- *     void. Sem 6 stored only successes, so a generation failure left the user
- *     with nothing in history and nothing to show anyone.
+ *     void: a generation failure still leaves a record the user can inspect.
  *
  *  2. EXPLAINING NEVER BLOCKS COMPLETION. It is time-boxed and best-effort; a
  *     run that finishes without explanations is still complete and valid.
@@ -135,13 +134,13 @@ export async function startRun({
       ...(llm ? { llm } : {}),
     });
   } catch (err) {
-    // GEN_FAILED is terminal and VISIBLE. Sem 6 returned fabricated cases here,
-    // which made a broken run look like a successful one.
+    // GEN_FAILED is terminal and VISIBLE. Returning fabricated cases here would
+    // make a broken run look like a successful one.
     if (run.state === RUN_STATE.GENERATING) {
       logger.warn({ runId: String(run._id), err: err.message }, 'run: generation failed');
       return finish(run, RUN_STATE.GEN_FAILED, err);
     }
-    // Failed after execution began — partial results are kept and labelled.
+    // Failed after execution began: partial results are kept and labelled.
     logger.warn({ runId: String(run._id), err: err.message }, 'run: execution failed');
     return finish(run, RUN_STATE.EXEC_FAILED, err);
   }
@@ -159,13 +158,13 @@ export async function startRun({
   };
   await run.save();
 
-  // ── EXPLAINING — best-effort, never blocking ──────────────────────────────
+  // ── EXPLAINING: best-effort, never blocking ───────────────────────────────
   const hasFailures = outcome.functional.some((r) => r.status !== 'pass');
   if (hasFailures) {
     await transition(run, RUN_STATE.EXPLAINING, 'explaining failures');
 
-    // The budget is created HERE, per run. This is the structural fix for
-    // BUG-5: there is no module-level flag that can leak between runs.
+    // The budget is created HERE, per run, so there is no module-level flag
+    // that can leak between runs.
     const budget = createExplainBudget({ max: maxExplanations });
     try {
       const produced = await explainRunFailures({
@@ -185,7 +184,7 @@ export async function startRun({
   return finish(run, RUN_STATE.COMPLETE);
 }
 
-/** History for one user. Scoped by userId — never by id alone. */
+/** History for one user. Scoped by userId, never by id alone. */
 export async function listRuns({ userId, limit = 50, skip = 0 }) {
   const [runs, total] = await Promise.all([
     TestRun.find({ userId }).sort({ startedAt: -1 }).skip(skip).limit(Math.min(limit, 200)).lean(),
@@ -197,9 +196,9 @@ export async function listRuns({ userId, limit = 50, skip = 0 }) {
 /**
  * One run, scoped to its owner.
  *
- * Sem 6's getRunById called findById with no ownership check, so any
- * authenticated user could read any other user's run by guessing an id — a
- * textbook IDOR. The userId filter is the fix and must not be removed.
+ * Looking a run up by id alone would let any authenticated user read any
+ * other user's run by guessing its id: a textbook IDOR. The userId filter is
+ * what prevents that, and it must not be removed.
  */
 export async function getRun({ userId, runId }) {
   return TestRun.findOne({ _id: runId, userId }).lean();

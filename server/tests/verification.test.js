@@ -1,7 +1,7 @@
 /**
  * Email verification.
  *
- * The interesting tests here are not "does the happy path work" — they are the
+ * The interesting tests here are not "does the happy path work": they are the
  * five decisions that make this safe rather than merely functional:
  * tokens hashed at rest, single use, re-issue invalidates, no account
  * enumeration, and the raw token never escaping in production.
@@ -36,7 +36,7 @@ beforeEach(async () => {
 const registerUser = () => request(app).post('/api/auth/register').send(REGISTER);
 
 describe('the token is a bearer credential and is treated like one', () => {
-  it('stores only a hash — the raw token is never in the database', async () => {
+  it('stores only a hash: the raw token is never in the database', async () => {
     const user = await User.create({
       email: 'a@b.com', displayName: 'A',
       authProviders: [{ provider: 'local', providerId: 'a@b.com', email: 'a@b.com' }],
@@ -50,7 +50,7 @@ describe('the token is a bearer credential and is treated like one', () => {
     expect(JSON.stringify(rows[0])).not.toContain(token);
   });
 
-  it('is single use — a second consumption reports already verified, not success', async () => {
+  it('is single use: a second consumption reports already verified, not success', async () => {
     const user = await User.create({
       email: 'a@b.com', displayName: 'A',
       authProviders: [{ provider: 'local', providerId: 'a@b.com', email: 'a@b.com' }],
@@ -123,7 +123,7 @@ describe('registration', () => {
     expect((await registerUser()).status).toBe(201);
   });
 
-  it('lets an UNVERIFIED user sign in — verification is soft by design', async () => {
+  it('lets an UNVERIFIED user sign in: verification is soft by design', async () => {
     await registerUser();
     const res = await request(app).post('/api/auth/login')
       .send({ email: REGISTER.email, password: REGISTER.password });
@@ -198,7 +198,7 @@ describe('the raw token must never escape in production', () => {
      *
      * It used to ask "is a provider configured?", which is a different
      * question. Resend's free tier refuses every recipient except the account
-     * owner, so a correctly configured server still fails to deliver — and the
+     * owner, so a correctly configured server still fails to deliver, and the
      * old rule then withheld the link too, leaving the user with a 403, no
      * email and no way to verify. Production still reveals nothing either way.
      */
@@ -213,7 +213,7 @@ describe('the raw token must never escape in production', () => {
       expect(mayRevealToken({ delivered: false })).toBe(false);
       expect(mayRevealToken({ delivered: true })).toBe(false);
 
-      // A configured-but-failing provider must still yield the link in dev —
+      // A configured-but-failing provider must still yield the link in dev,
       // the case the previous rule got wrong.
       env.NODE_ENV = 'development';
       env.RESEND_API_KEY = 're_fake_key_for_this_assertion';

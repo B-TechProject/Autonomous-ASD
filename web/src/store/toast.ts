@@ -1,5 +1,5 @@
 /**
- * Toasts — bottom-right, 4s, single action. Errors persist until dismissed
+ * Toasts: bottom-right, 4s, single action. Errors persist until dismissed
  * (docs/04_App_UI.md §6).
  */
 import { create } from 'zustand';

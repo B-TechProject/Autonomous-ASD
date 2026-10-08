@@ -1,11 +1,11 @@
 /**
- * THE EGRESS GUARD — the most important security control in the system.
+ * THE EGRESS GUARD: the most important security control in the system.
  *
  * AGENTIQ accepts a URL from a user and fetches it from the server. Without
  * controls that is a textbook SSRF proxy: a user asks it to fetch
  * http://169.254.169.254/latest/meta-data/iam/security-credentials/ and the
  * task role's AWS credentials leave the building. Since docs/05_AWS_ARCHITECTURE.md
- * moved deployment to AWS, that is not a hypothetical — it is the account this
+ * moved deployment to AWS, that is not a hypothetical: it is the account this
  * project runs in.
  *
  * EVERY outbound request from every tool goes through fetchGuarded(). The
@@ -43,8 +43,8 @@ export const EGRESS_ERROR = {
 
 /**
  * A refusal by the guard. Distinguishable from a transport failure so the audit
- * layer (Phase 5) can record `blocked_ssrf` rather than a generic error, and so
- * the UI can explain *why* rather than showing a stack trace.
+ * layer can record `blocked_ssrf` rather than a generic error, and so the UI can
+ * explain *why* rather than showing a stack trace.
  */
 export class EgressError extends Error {
   constructor(code, message, details = {}) {
@@ -62,7 +62,7 @@ export class EgressError extends Error {
 
 const ALLOWED_SCHEMES = new Set(['http:', 'https:']);
 
-/** True when private targets are permitted — local fixture testing only. */
+/** True when private targets are permitted: local fixture testing only. */
 export function privateTargetsAllowed() {
   // The schema already refuses ALLOW_PRIVATE_TARGETS=true in production
   // (config/env.js), so this is defence in depth rather than the only check.
@@ -102,7 +102,7 @@ export function validateUrl(rawUrl) {
 // ── Step 3: resolve, then validate the RESOLVED address ──────────────────────
 
 /**
- * Validating the hostname is not enough — an attacker controls DNS and can
+ * Validating the hostname is not enough: an attacker controls DNS and can
  * point evil.com at 127.0.0.1. So resolve first, then judge the address.
  *
  * Every returned address is checked, not just the one we intend to use: a host
@@ -112,7 +112,7 @@ export async function resolveAndValidate(rawHostname, { lookup = dns.lookup } = 
   // WHATWG URL keeps the brackets on an IPv6 host: new URL('http://[::1]/')
   // gives hostname '[::1]'. isIP() rejects that, so without stripping them a
   // bracketed literal would skip IP classification entirely and fall through to
-  // a DNS lookup — the wrong code path for a security decision.
+  // a DNS lookup: the wrong code path for a security decision.
   const hostname = String(rawHostname).replace(/^\[|\]$/g, '');
 
   // A literal IP in the URL skips DNS but still gets classified.
@@ -150,7 +150,7 @@ export async function resolveAndValidate(rawHostname, { lookup = dns.lookup } = 
     if (verdict.blocked && (!privateTargetsAllowed() || isNeverAllowed(verdict))) {
       throw new EgressError(
         EGRESS_ERROR.BLOCKED_IP,
-        `Refused ${hostname} — it resolves to ${record.address} (${verdict.reason}). ` +
+        `Refused ${hostname}: it resolves to ${record.address} (${verdict.reason}). ` +
           'Private and link-local addresses are blocked to prevent SSRF.',
         { hostname, ip: record.address, reason: verdict.reason },
       );
@@ -165,7 +165,7 @@ export async function resolveAndValidate(rawHostname, { lookup = dns.lookup } = 
 /**
  * Token bucket per host. docs/02_TRD.md §7 caps outbound traffic at 5 req/s per
  * host so a scan cannot become a denial-of-service against a target the user
- * nominated — an ethical requirement, not just a politeness one.
+ * nominated: an ethical requirement, not just a politeness one.
  */
 export class HostRateLimiter {
   constructor(ratePerSecond = env.EGRESS_RPS_PER_HOST ?? 5) {
@@ -249,7 +249,7 @@ function requestOnce(url, { method, headers, body, pinnedIp, family, timeoutMs, 
           //
           // This went unnoticed for several phases because every fixture is
           // reached at 127.0.0.1, and Node skips lookup entirely for an IP
-          // literal — so the pinning path was never exercised by a test.
+          // literal, so the pinning path was never exercised by a test.
           // egress.test.js now covers it via a hostname.
           if (opts?.all) return cb(null, [{ address: pinnedIp, family: fam }]);
           return cb(null, pinnedIp, fam);
@@ -336,6 +336,12 @@ export async function fetchGuarded(rawUrl, options = {}) {
     maxBytes = env.EGRESS_MAX_BYTES ?? 5_242_880,
     maxRedirects = 3,
     limiter = rateLimiter,
+    // When false, the FIRST response is returned as-is, redirect or not, so the
+    // caller can read the Location header without us following it. The
+    // open-redirect probe needs this: a target that redirects off-site to a
+    // canary host would otherwise make us chase (and DNS-fail on) that host
+    // before the probe ever saw where it was being sent.
+    followRedirects = true,
   } = options;
 
   const started = Date.now();
@@ -362,6 +368,18 @@ export async function fetchGuarded(rawUrl, options = {}) {
 
     chain.push({ url: url.toString(), ip: address, status: res.status });
 
+    // The caller wants the raw first hop. Hand it back with its Location intact,
+    // rather than following the redirect ourselves.
+    if (!followRedirects) {
+      return {
+        ...res,
+        url: url.toString(),
+        ip: address,
+        redirects: chain.slice(0, -1),
+        durationMs: Date.now() - started,
+      };
+    }
+
     const location = res.headers?.location;
     if (!REDIRECT_CODES.has(res.status) || !location) {
       return {
@@ -381,7 +399,7 @@ export async function fetchGuarded(rawUrl, options = {}) {
       );
     }
 
-    // 303, and 301/302 on POST, become GET — matching browser behaviour.
+    // 303, and 301/302 on POST, become GET: matching browser behaviour.
     if (res.status === 303 || (currentMethod === 'POST' && res.status !== 307 && res.status !== 308)) {
       currentMethod = 'GET';
       currentBody = undefined;

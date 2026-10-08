@@ -27,7 +27,7 @@
  *
  * ── `appliesTo` AND WHY THE DENOMINATOR MATTERS ─────────────────────────────
  * Each mutant declares the endpoints it can affect. A suite generated for
- * /users/1 sends no request to /items, so it CANNOT kill an /items mutant — and
+ * /users/1 sends no request to /items, so it CANNOT kill an /items mutant, and
  * scoring it as "survived" would measure endpoint coverage while claiming to
  * measure assertion quality. Evaluating all 8 mutants against all 8 suites gave
  * a mutation score of 6.3%, which said almost nothing about the generator.
@@ -39,7 +39,7 @@ import express from 'express';
  * Wraps an app so one mutation is applied to responses on the way out.
  *
  * Intercepting at `res.json` / `res.send` / `res.status` keeps the mutation
- * declarative and leaves fixtures/hardened-api/server.js byte-identical — which
+ * declarative and leaves fixtures/hardened-api/server.js byte-identical, which
  * matters, because the contract-identity guarantee in fixtures/tests is what
  * makes the security measurement interpretable at all.
  */
@@ -79,7 +79,7 @@ const onPath = (req, method, re) => req.method === method && re.test(req.path);
 
 /**
  * Eight mutants across the four categories F10 names: wrong status code,
- * missing field, off-by-one boundary, wrong content type — plus type changes
+ * missing field, off-by-one boundary, wrong content type, plus type changes
  * and an auth regression, which are the failures that actually bite in practice.
  */
 export const MUTANTS = [

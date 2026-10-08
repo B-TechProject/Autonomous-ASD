@@ -1,5 +1,5 @@
 /**
- * The component library — docs/04_App_UI.md §6.
+ * The component library: docs/04_App_UI.md §6.
  *
  * Light only. Colour means something: red is a real finding, amber a real
  * warning, green a real pass. The moment red is used for decoration it stops
@@ -41,13 +41,14 @@ export function Button({
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-[6px] font-medium',
-        'transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60',
+        'inline-flex items-center justify-center gap-2 rounded-[8px] font-medium',
+        'transition-all duration-150 active:translate-y-[0.5px]',
+        'disabled:cursor-not-allowed disabled:opacity-60 disabled:active:translate-y-0',
         BUTTON_VARIANTS[variant], BUTTON_SIZES[size], className,
       )}
       {...rest}
     >
-      {/* Loading shows IN PLACE — never swap the label for a spinner (§6). */}
+      {/* Loading shows IN PLACE, never swap the label for a spinner (§6). */}
       {loading && (
         <span
           aria-hidden
@@ -117,9 +118,10 @@ export function KpiCard({
 /* ── Inputs ───────────────────────────────────────────────────────────────── */
 
 const FIELD_BASE =
-  'w-full h-9 rounded-[6px] border border-line bg-surface px-3 text-sm text-ink ' +
-  'placeholder:text-ink-subtle focus:border-accent focus:outline-none ' +
-  'focus:ring-2 focus:ring-accent/30 disabled:bg-surface-3';
+  'w-full h-9 rounded-[8px] border border-line bg-surface px-3 text-sm text-ink ' +
+  'placeholder:text-ink-subtle transition-colors hover:border-line-strong ' +
+  'focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30 ' +
+  'disabled:bg-surface-3 disabled:hover:border-line';
 
 export function Field({
   label, hint, error, required, children, htmlFor,
@@ -179,6 +181,47 @@ export function Checkbox({ label, hint, id, ...rest }: ComponentProps<'input'> &
   );
 }
 
+/* ── Switch ───────────────────────────────────────────────────────────────── */
+
+/**
+ * An accessible on/off toggle (role="switch"), where "on" typically reveals
+ * more UI. One button carries the track AND the text, so the label is the
+ * control's accessible name and the whole row is the hit target.
+ */
+export function Switch({ checked, onChange, label, hint, id }: {
+  checked: boolean; onChange: (v: boolean) => void; label?: string; hint?: string; id?: string;
+}) {
+  return (
+    <button
+      type="button" role="switch" aria-checked={checked} id={id}
+      aria-label={label ? undefined : 'Toggle'}
+      onClick={() => onChange(!checked)}
+      className="flex items-start gap-3 text-left"
+    >
+      <span
+        aria-hidden
+        className={cn(
+          'relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors',
+          checked ? 'bg-primary' : 'border border-line bg-surface-3',
+        )}
+      >
+        <span
+          className={cn(
+            'absolute top-0.5 block size-4 rounded-full bg-white shadow-[var(--shadow-xs)] transition-transform',
+            checked ? 'translate-x-4' : 'translate-x-0.5',
+          )}
+        />
+      </span>
+      {label && (
+        <span className="min-w-0">
+          <span className="block text-[13px] font-medium text-ink">{label}</span>
+          {hint && <span className="t-small mt-0.5 block text-ink-muted">{hint}</span>}
+        </span>
+      )}
+    </button>
+  );
+}
+
 /* ── Chip ─────────────────────────────────────────────────────────────────── */
 
 const SEVERITY_CHIP: Record<Severity, string> = {
@@ -190,6 +233,8 @@ const SEVERITY_CHIP: Record<Severity, string> = {
 
 const RISK_CHIP: Record<RiskClass, string> = {
   'local.compute': 'bg-surface-3 text-ink-muted',
+  'local.fs.read': 'bg-surface-3 text-ink-muted',
+  'local.process': 'bg-info-50 text-info',
   'network.read': 'bg-info-50 text-info',
   'network.probe': 'bg-warning-50 text-warning',
   'deploy.write': 'bg-danger-50 text-danger',
@@ -242,7 +287,7 @@ export function CodeBlock({ code, label, maxHeight = 400 }: {
 }) {
   const copy = () => navigator.clipboard?.writeText(code);
   return (
-    <div className="overflow-hidden rounded-[6px] border border-line bg-surface-3">
+    <div className="overflow-hidden rounded-[8px] border border-line bg-surface-3">
       <div className="flex items-center justify-between border-b border-line px-3 py-1.5">
         <span className="t-label">{label ?? 'Output'}</span>
         <button
@@ -260,7 +305,7 @@ export function CodeBlock({ code, label, maxHeight = 400 }: {
   );
 }
 
-/* ── AssertionRow — the workhorse (§6) ────────────────────────────────────── */
+/* ── AssertionRow: the workhorse (§6) ─────────────────────────────────────── */
 
 export function AssertionRow({ assertion }: { assertion: AssertionResult }) {
   const { pass, kind, expected, actual } = assertion;
@@ -271,17 +316,17 @@ export function AssertionRow({ assertion }: { assertion: AssertionResult }) {
         !pass && 'bg-danger-50',
       )}
     >
-      {/* Icon AND text — never colour alone (§8, WCAG). */}
+      {/* Icon AND text, never colour alone (§8, WCAG). */}
       {pass
         ? <Check size={16} className="shrink-0 text-success" aria-hidden />
         : <X size={16} className="shrink-0 text-danger" aria-hidden />}
       <span className="sr-only">{pass ? 'passed' : 'failed'}</span>
       <span className="t-mono min-w-40 text-ink">{kind}</span>
       <span className="t-small text-ink-muted">expected</span>
-      <span className="t-mono text-ink" data-numeric>{expected || '—'}</span>
+      <span className="t-mono text-ink" data-numeric>{expected || 'n/a'}</span>
       <span className="t-small text-ink-muted">actual</span>
       <span className={cn('t-mono', pass ? 'text-ink' : 'text-danger font-medium')} data-numeric>
-        {actual || '—'}
+        {actual || 'n/a'}
       </span>
     </div>
   );
@@ -306,7 +351,7 @@ export function FindingCard({ finding, defaultOpen = false }: {
         <ChevronDown size={16} className="shrink-0 text-ink-subtle" aria-hidden />
       </summary>
 
-      {/* Evidence, or it is not a finding — docs/03_App_Flow.md B2. */}
+      {/* Evidence, or it is not a finding: docs/03_App_Flow.md B2. */}
       <div className="space-y-3 border-t border-line px-4 py-4">
         <Evidence label="Payload" value={finding.payload} mono />
         <Evidence label="Signal" value={finding.signal} />
@@ -345,7 +390,7 @@ export function EmptyState({ icon, title, body, action }: {
   );
 }
 
-/* ── Skeleton (never a full-page spinner — §4) ────────────────────────────── */
+/* ── Skeleton (never a full-page spinner: §4) ─────────────────────────────── */
 
 export function Skeleton({ className }: { className?: string }) {
   return <div className={cn('skeleton', className)} aria-hidden />;
@@ -393,7 +438,7 @@ export function Modal({ open, onClose, title, children, footer }: {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
       <div
         ref={ref} role="dialog" aria-modal="true" aria-label={title}
-        className="w-full max-w-lg rounded-[8px] bg-surface"
+        className="w-full max-w-lg rounded-[10px] bg-surface"
         style={{ boxShadow: 'var(--shadow-pop)' }}
       >
         <div className="border-b border-line px-5 py-4">

@@ -12,7 +12,7 @@
  *   parsing the document    ->  the `parse_openapi` TOOL (local.compute)
  *
  * A URL supplied by a user is exactly the SSRF vector the egress guard exists
- * for — "import this spec from http://169.254.169.254/latest/meta-data/" is a
+ * for: "import this spec from http://169.254.169.254/latest/meta-data/" is a
  * credential-theft attempt wearing a helpful costume. Routing the fetch through
  * a tool means it cannot bypass the guard, and both halves are separately
  * audited with their own risk classes.
@@ -38,7 +38,7 @@ export class SpecError extends Error {
 /**
  * Imports a spec that is already in hand as text.
  *
- * @param runTool  the MCP tool runner — parse_openapi goes through it, so the
+ * @param runTool  the MCP tool runner: parse_openapi goes through it, so the
  *                 parse is audited like every other tool call.
  */
 export async function importSpecFromText({
@@ -73,9 +73,9 @@ export async function importSpecFromText({
     openapi: parsed.openapi,
     sourceUrl,
     sourceFilename,
-    // Large documents are stored by reference; Phase 15 wires the S3 upload.
+    // Kept only when small. Larger documents keep just their extracted
+    // operations, so a multi-megabyte spec never sits inside a Mongo document.
     raw: byteSize <= INLINE_LIMIT_BYTES ? text : null,
-    s3Key: null,
     byteSize,
     operations: parsed.operations,
     operationCount: parsed.operationCount,
@@ -92,10 +92,10 @@ export async function importSpecFromText({
     warnings: [
       ...(parsed.operationCount > LARGE_SPEC_OPERATIONS
         ? [`This specification declares ${parsed.operationCount} operations. Generating tests for ` +
-           'all of them would be slow and expensive — pick the ones you care about.']
+           'all of them would be slow and expensive: pick the ones you care about.']
         : []),
       ...(byteSize > INLINE_LIMIT_BYTES
-        ? [`The document is ${Math.round(byteSize / 1024)} KB and was not stored inline.`]
+        ? [`The document is ${Math.round(byteSize / 1024)} KB, so only its extracted operations were kept.`]
         : []),
     ],
   };
@@ -156,7 +156,7 @@ export async function listSpecs({ userId, limit = 50, skip = 0 }) {
   return { specs, total };
 }
 
-/** One spec, scoped by userId — same IDOR discipline as runs. */
+/** One spec, scoped by userId: same IDOR discipline as runs. */
 export async function getSpec({ userId, specId }) {
   return ApiSpec.findOne({ _id: specId, userId }).lean();
 }
@@ -165,7 +165,7 @@ export async function getSpec({ userId, specId }) {
  * Turns a spec operation into the auth configuration a run should start with.
  *
  * docs/01_PRD.md F4: "Security schemes in the spec pre-populate the auth
- * configuration." This does NOT invent credentials — it tells the UI which
+ * configuration." This does NOT invent credentials: it tells the UI which
  * header to ask for, which is the useful half.
  */
 export function authConfigFromSpec(spec, operation) {

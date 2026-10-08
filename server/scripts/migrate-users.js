@@ -2,14 +2,14 @@
 /**
  * Migration: `users` + `gusers`  ->  `users` (unified User model).
  *
- * Sem 6 stored one concept in two collections:
+ * The earlier schema stored one concept in two collections:
  *   users  { fullName, email, password, profilePicture, role }   email+password
  *   gusers { fullName, email, profilePicture, role }             Google
  *
  * docs/02_TRD.md §9 collapses these into one document with an authProviders
  * array. See models/User.js.
  *
- *   node scripts/migrate-users.js                 # DRY RUN — reports, writes nothing
+ *   node scripts/migrate-users.js                 # DRY RUN: reports, writes nothing
  *   node scripts/migrate-users.js --apply         # performs the migration
  *   node scripts/migrate-users.js --apply --uri mongodb://.../scratch
  *
@@ -36,7 +36,7 @@ const OVERRIDE_URI = uriFlag !== -1 ? argv[uriFlag + 1] : null;
 
 function line(s = '') { process.stdout.write(`${s}\n`); }
 
-/** Reads the two legacy collections directly — their models no longer exist. */
+/** Reads the two legacy collections directly: their models no longer exist. */
 async function readLegacy(db) {
   const names = (await db.listCollections().toArray()).map((c) => c.name);
   const local = names.includes('users') ? await db.collection('users').find({}).toArray() : [];
@@ -52,7 +52,7 @@ export function planMigration({ local, google }) {
   const upsert = (doc, provider) => {
     const email = String(doc.email ?? '').trim().toLowerCase();
     if (!email) {
-      problems.push(`${provider} record ${doc._id} has no email — skipped`);
+      problems.push(`${provider} record ${doc._id} has no email: skipped`);
       return;
     }
     const entry = byEmail.get(email) ?? {
@@ -96,8 +96,8 @@ export function planMigration({ local, google }) {
 /**
  * Applies the plan.
  *
- * The unified model lives in the SAME collection as Sem 6's email/password
- * accounts ('users' — see models/User.js), so this is an in-place upgrade, not
+ * The unified model lives in the SAME collection as the legacy email/password
+ * accounts ('users': see models/User.js), so this is an in-place upgrade, not
  * an insert: legacy fields are rewritten and unset on the existing document,
  * which preserves _id and therefore every TestRun that references it.
  *
@@ -130,7 +130,7 @@ export async function applyMigration(db, users) {
         { _id: existing._id },
         {
           $set: doc,
-          // Drop the Sem 6 field names now that their values have been copied.
+          // Drop the legacy field names now that their values have been copied.
           $unset: { fullName: '', password: '', profilePicture: '' },
         },
       );
@@ -153,7 +153,7 @@ async function main() {
   const uri = OVERRIDE_URI || env.MONGO_URI;
 
   line();
-  line('AGENTIQ — user migration  (users + gusers -> unified User)');
+  line('AGENTIQ: user migration  (users + gusers -> unified User)');
   line(`  mode:   ${APPLY ? 'APPLY (will write)' : 'DRY RUN (writes nothing)'}`);
   line(`  target: ${uri.replace(/\/\/[^@]*@/, '//****:****@')}`);
   line();
@@ -189,7 +189,7 @@ async function main() {
     for (const u of users.slice(0, 10)) {
       line(`    ${u.email.padEnd(32)} ${u.authProviders.map((p) => p.provider).join('+')}`);
     }
-    line('\n  DRY RUN — nothing was written. Re-run with --apply to migrate.\n');
+    line('\n  DRY RUN, nothing was written. Re-run with --apply to migrate.\n');
     await disconnectDB();
     return;
   }
@@ -199,7 +199,7 @@ async function main() {
   line();
   line(`  upgraded: ${upgraded}  (legacy 'users' documents rewritten in place)`);
   line(`  inserted: ${inserted}  (existed only in 'gusers')`);
-  line(`  untouched: ${untouched}  (already in the new shape — re-run is safe)`);
+  line(`  untouched: ${untouched}  (already in the new shape: re-run is safe)`);
   line();
   line("  The 'gusers' collection was NOT dropped. Verify sign-in works for a");
   line('  migrated Google account, then drop it manually. Nothing is deleted by');

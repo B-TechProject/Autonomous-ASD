@@ -1,9 +1,9 @@
 /**
- * Run lifecycle — the state machine in docs/03_App_Flow.md B7.
+ * Run lifecycle: the state machine in docs/03_App_Flow.md B7.
  *
- * Two rules are asserted repeatedly here because they are the ones Sem 6 broke:
+ * Two rules are asserted repeatedly here because they are the easiest to break:
  *   1. EVERY terminal state persists a TestRun. A failed run is data, not a void.
- *   2. EXPLAINING never blocks completion, and its budget is PER RUN (BUG-5).
+ *   2. EXPLAINING never blocks completion, and its budget is PER RUN.
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
@@ -112,7 +112,7 @@ describe('state machine', () => {
 // ── Terminal states all persist ──────────────────────────────────────────────
 
 describe('every terminal state persists a TestRun', () => {
-  it('CANCELLED when the host was never approved — and no packet left', async () => {
+  it('CANCELLED when the host was never approved, and no packet left', async () => {
     const run = await startRun({
       userId: user._id, sessionId: 'no-grant',
       target: { url: `${fixtureUrl}/users/1`, description: 'fixture' },
@@ -139,7 +139,7 @@ describe('every terminal state persists a TestRun', () => {
     expect(run.state).toBe(RUN_STATE.GEN_FAILED);
     expect(run.error.message).toMatch(/Generation failed/);
     expect(run.functional).toHaveLength(0);
-    // Sem 6 would have produced three fake passing cases here.
+    // A hardcoded fallback would have produced fake passing cases here.
     expect(run.summary.passed).toBe(0);
 
     const stored = await TestRun.findById(run._id);
@@ -187,19 +187,19 @@ describe('every terminal state persists a TestRun', () => {
   });
 });
 
-// ── BUG-5 ────────────────────────────────────────────────────────────────────
+// ── Explanation budget ───────────────────────────────────────────────────────
 
-describe('BUG-5 — the explanation budget is PER RUN, not per process', () => {
+describe('the explanation budget is PER RUN, not per process', () => {
   it('a fresh budget is issued for every run', () => {
     const a = createExplainBudget({ max: 3 });
     a.used = 3;
     const b = createExplainBudget({ max: 3 });
-    // Sem 6's module-scoped flag meant b would already be exhausted here.
+    // A module-scoped flag would leave b already exhausted here.
     expect(b.used).toBe(0);
     expect(b.remaining()).toBe(3);
   });
 
-  it('explains failures in run one AND run two — not just the first', async () => {
+  it('explains failures in run one AND run two, not just the first', async () => {
     let calls = 0;
     const llm = async () => {
       calls += 1;
@@ -214,7 +214,7 @@ describe('BUG-5 — the explanation budget is PER RUN, not per process', () => {
     const p2 = await explainRunFailures({ results: runTwo, target, budget: createExplainBudget(), llm });
 
     expect(p1).toBe(1);
-    expect(p2).toBe(1); // Sem 6 produced 0 here, forever after the first run
+    expect(p2).toBe(1); // a module-scoped flag would produce 0 here, forever
     expect(runTwo[0].explanation).toBe('explanation 2');
   });
 
@@ -300,10 +300,10 @@ describe('GET /api/runs', () => {
   });
 });
 
-describe('GET /api/runs/:id — the IDOR Sem 6 shipped', () => {
+describe('GET /api/runs/:id is scoped to its owner (no IDOR)', () => {
   it('returns 404 for another user run, never their data', async () => {
-    // Sem 6's getRunById called findById with NO ownership check, so any
-    // authenticated user could read any run by guessing an id.
+    // Looking a run up by id alone would let any authenticated user read any
+    // run by guessing its id.
     const other = await User.create({
       email: 'victim@example.com', displayName: 'Victim',
       authProviders: [{ provider: 'local', providerId: 'victim@example.com', email: 'victim@example.com' }],

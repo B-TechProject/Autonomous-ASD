@@ -3,11 +3,11 @@
  *
  * The Google routes are registered unconditionally but check configuration at
  * request time, so an unconfigured server returns an explanatory 503 instead of
- * a 404 (or, as in Sem 6, refusing to boot at all).
+ * a 404 or a failure to boot.
  */
 import { Router } from 'express';
 import passport from 'passport';
-import rateLimit from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import {
   registerUser, loginUser, logoutUser, currentUser, googleCallback,
   verifyEmail, resendVerification,
@@ -39,19 +39,30 @@ router.post('/verify', verifyEmail);
  * The shared auth limiter allows 20 posts per 15 minutes, which is fine for
  * login attempts and far too generous here: this endpoint causes an email to be
  * delivered to a third party, so an attacker with one account could use it to
- * flood their own inbox — or, worse, register with someone else's address and
+ * flood their own inbox, or, worse, register with someone else's address and
  * use resend to harass them. Three per fifteen minutes is enough for a genuine
  * "it did not arrive" and useless as a weapon.
  *
  * Keyed by USER, not IP: two people behind one NAT should not consume each
  * other's budget, and the route is authenticated so the user is always known.
  */
+/**
+ * The resend limiter's key. User id when known; otherwise the IP, run through
+ * ipKeyGenerator so an IPv6 range collapses to one key. Without that, a client
+ * with a /64 could use a fresh address per request and never hit the limit, the
+ * same bypass the egress guard prevents for outbound traffic. Exported so the
+ * keying can be tested directly (the limiter itself is skipped under test).
+ */
+export function resendRateKey(req) {
+  return String(req.user?._id ?? ipKeyGenerator(req.ip ?? ''));
+}
+
 const resendLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 3,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
-  keyGenerator: (req) => String(req.user?._id ?? req.ip),
+  keyGenerator: resendRateKey,
   skip: () => env.NODE_ENV === 'test',
   message: {
     success: false,

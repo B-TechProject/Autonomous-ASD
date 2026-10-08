@@ -1,11 +1,10 @@
 /**
  * Bearer/cookie JWT authentication.
  *
- * Changes from Sem 6:
- *   - One User collection instead of querying `users` then `gusers`.
- *   - No console.log of the token. The old middleware printed every JWT it saw
- *     ("🔑 Token used for auth:"), which put valid credentials in the logs.
- *   - Uses the { success, error } envelope instead of bare { message }.
+ *   - One User collection, whichever way the account signs in.
+ *   - The token is never logged. A middleware that prints every JWT it sees
+ *     puts valid credentials straight into the logs.
+ *   - Errors use the { success, error } envelope, like every other route.
  */
 import { User } from '../models/User.js';
 import { verifyToken } from '../utils/token.js';
@@ -36,7 +35,7 @@ export async function protectRoute(req, res, next) {
 
   const user = await User.findById(claims.sub);
   if (!user) {
-    // The token verified but its subject is gone — treat as unauthenticated
+    // The token verified but its subject is gone: treat as unauthenticated
     // rather than 404, which would leak whether an id ever existed.
     return fail(res, 401, 'UNAUTHORIZED', 'Account no longer exists');
   }

@@ -1,16 +1,14 @@
 /**
- * Failure explanations — BUG-5, fixed by design rather than by patch.
+ * Failure explanations, with per-run state by design.
  *
- * Sem 6 had `let explanationUsed = false` at MODULE scope in
- * testRunner.service.js. It was set to true on the first explained failure and
- * never reset, so explanations fired **once per server process**: the first
- * user to hit a failing test got an explanation and nobody else did until the
- * process restarted. The report claimed once-per-run behaviour.
+ * The obvious implementation keeps an "explanation used" flag at module scope.
+ * Set on the first explained failure and never reset, it makes explanations
+ * fire **once per server process**: the first user to hit a failing test gets
+ * one and nobody else does until a restart.
  *
- * The fix is structural, not a `= false` somewhere. State lives in an object
- * created per run (`createExplainBudget()`), so there is no module-level
- * variable that CAN leak across runs. A future edit cannot reintroduce the bug
- * without deliberately adding module state back.
+ * Here the state lives in an object created per run (`createExplainBudget()`),
+ * so there is no module-level variable that CAN leak across runs. Bringing the
+ * bug back would mean deliberately adding module state.
  *
  * EXPLAINING is best-effort (docs/03_App_Flow.md B7): it is time-boxed and may
  * never block completion. A run that finishes without explanations is still a
@@ -36,15 +34,14 @@ const explanationSchema = {
 };
 
 /**
- * Per-run budget. Created fresh for every run — this object IS the fix for
- * BUG-5. Nothing here is module state.
+ * Per-run budget, created fresh for every run. Nothing here is module state.
  */
 export function createExplainBudget({ max = DEFAULT_MAX_EXPLANATIONS } = {}) {
   return { max, used: 0, remaining() { return this.max - this.used; } };
 }
 
 const SYSTEM = 'You explain why an API test failed, for a developer. ' +
-  'Reply ONLY as {"explanation": "..."} — two sentences, plain English, no markdown.';
+  'Reply ONLY as {"explanation": "..."}: two sentences, plain English, no markdown.';
 
 function buildPrompt(result, target) {
   const failed = (result.assertions ?? []).filter((a) => !a.pass);
@@ -62,7 +59,7 @@ function buildPrompt(result, target) {
   ].filter(Boolean).join('\n');
 }
 
-/** Races a promise against a timeout. Never rejects — returns null instead. */
+/** Races a promise against a timeout. Never rejects: returns null instead. */
 async function withTimeout(promise, ms) {
   let timer;
   try {
@@ -79,14 +76,14 @@ async function withTimeout(promise, ms) {
 
 /**
  * Explains one failing result. Returns null if unavailable, over budget, or slow.
- * NEVER throws — an explanation failure must not fail a run.
+ * NEVER throws: an explanation failure must not fail a run.
  */
 export async function explainFailure({
   result, target, budget, llm = generateJSON, timeoutMs = EXPLAIN_TIMEOUT_MS,
 }) {
   if (!budget || budget.used >= budget.max) return null;
 
-  // Skip the round trip when nothing is configured — but ONLY for the default
+  // Skip the round trip when nothing is configured, but ONLY for the default
   // provider. An explicitly injected llm IS the provider, so checking global
   // configuration for it would make the function untestable and would ignore a
   // caller who supplied a working one.
@@ -100,7 +97,7 @@ export async function explainFailure({
       prompt: buildPrompt(result, target),
       schema: explanationSchema,
       maxTokens: 200,
-      // Cheapest, fastest tier — this is short prose, not structured output.
+      // Cheapest, fastest tier: this is short prose, not structured output.
       task: TASK.EXPLANATION,
       temperature: 0.3,
       maxRepairs: 0, // best-effort; do not spend a retry on a nicety

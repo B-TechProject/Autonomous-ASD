@@ -1,12 +1,12 @@
 /**
- * parse_openapi — parse, dereference and validate an OpenAPI 3.x document.
+ * parse_openapi: parse, dereference and validate an OpenAPI 3.x document.
  *
  * docs/01_PRD.md F4. Risk class local.compute: this tool does no network I/O
  * itself. A spec fetched by URL is retrieved by http_request first (which is
  * network.read and therefore permission-gated) and the raw text handed here, so
  * the two concerns stay separated and each is audited on its own terms.
  *
- * Phase 9 builds the full ingestion flow on top of this.
+ * services/spec.service.js builds the import flow on top of this.
  */
 import { z } from 'zod';
 import SwaggerParser from '@apidevtools/swagger-parser';
@@ -15,7 +15,7 @@ import { defineTool } from '../registry.js';
 import { RISK_CLASS } from '../permissions.js';
 
 export const inputSchema = z.object({
-  // The document itself, as JSON or YAML text. Never a URL — see above.
+  // The document itself, as JSON or YAML text. Never a URL: see above.
   spec: z.string().min(1, { error: 'Provide the specification document as text' }),
 });
 
@@ -55,7 +55,7 @@ export function parseDocument(text) {
     throw Object.assign(new Error('The specification is empty.'), { code: 'SPEC_PARSE_ERROR' });
   }
 
-  // JSON first when it looks like JSON — its errors are more precise than
+  // JSON first when it looks like JSON: its errors are more precise than
   // YAML's for the same input, and every JSON document is also valid YAML,
   // so letting YAML handle it would produce a worse message.
   if (trimmed.startsWith('{') || trimmed.startsWith('[')) {

@@ -1,5 +1,5 @@
 /**
- * The MCP layer — registry, permissions, audit, and the guard ordering.
+ * The MCP layer: registry, permissions, audit, and the guard ordering.
  *
  * These tests ARE the project's central claim. If they pass, "every agent
  * action goes through a schema-validated, permission-gated, fully audited tool
@@ -42,7 +42,7 @@ beforeEach(async () => {
 // ── Registry ─────────────────────────────────────────────────────────────────
 
 describe('registry', () => {
-  it('registers exactly the nine tools in docs/01_PRD.md F1', () => {
+  it('registers exactly the tools declared in tools/index.js', () => {
     expect(TOOLS.map((t) => t.name).sort()).toEqual([...EXPECTED_TOOLS].sort());
   });
 
@@ -57,13 +57,23 @@ describe('registry', () => {
       probe_headers: RISK_CLASS.NETWORK_READ,
       parse_openapi: RISK_CLASS.LOCAL_COMPUTE,
       deploy_service: RISK_CLASS.DEPLOY_WRITE,
+      fs_read: RISK_CLASS.LOCAL_FS_READ,
+      code_search: RISK_CLASS.LOCAL_FS_READ,
+      ast_extract: RISK_CLASS.LOCAL_COMPUTE,
+      discover_routes: RISK_CLASS.LOCAL_FS_READ,
+      app_lifecycle: RISK_CLASS.LOCAL_PROCESS,
+      secret_scan: RISK_CLASS.LOCAL_FS_READ,
+      sast_scan: RISK_CLASS.LOCAL_FS_READ,
+      config_scan: RISK_CLASS.LOCAL_FS_READ,
+      dep_audit: RISK_CLASS.LOCAL_PROCESS,
+      report_render: RISK_CLASS.LOCAL_COMPUTE,
     };
     for (const [name, riskClass] of Object.entries(expected)) {
       expect(getTool(name)?.riskClass, name).toBe(riskClass);
     }
   });
 
-  it('GENERATES JSON Schema from Zod — never hand-written', () => {
+  it('GENERATES JSON Schema from Zod, never hand-written', () => {
     for (const tool of describeRegistry()) {
       expect(tool.inputSchema, tool.name).toBeTruthy();
       expect(tool.inputSchema.type).toBe('object');
@@ -92,7 +102,7 @@ describe('registry', () => {
 describe('permission gate', () => {
   const ctx = { userId: 'u1', sessionId: 's1' };
 
-  it('auto-grants local.compute — there is no network to consent to', () => {
+  it('auto-grants local.compute: there is no network to consent to', () => {
     const store = new GrantStore();
     expect(store.check({ ...ctx, riskClass: RISK_CLASS.LOCAL_COMPUTE }).allowed).toBe(true);
   });
@@ -111,7 +121,7 @@ describe('permission gate', () => {
     expect(store.check({ ...ctx, riskClass: RISK_CLASS.NETWORK_READ, host: 'b.example.com' }).allowed).toBe(false);
   });
 
-  it('scopes grants to a session — another session does not inherit them', () => {
+  it('scopes grants to a session: another session does not inherit them', () => {
     const store = new GrantStore();
     store.grant({ ...ctx, riskClass: RISK_CLASS.NETWORK_PROBE, host: 'a.example.com' });
     expect(store.check({ userId: 'u1', sessionId: 'OTHER', riskClass: RISK_CLASS.NETWORK_PROBE, host: 'a.example.com' }).allowed).toBe(false);
@@ -152,7 +162,7 @@ describe('audit hashing', () => {
     expect(hashInput({ a: 1 })).not.toBe(hashInput({ a: 2 }));
   });
 
-  it('NEVER contains the raw input — a payload may carry credentials', () => {
+  it('NEVER contains the raw input: a payload may carry credentials', () => {
     const secret = 'super-secret-token-value';
     const hash = hashInput({ headers: { authorization: secret } });
     expect(hash).not.toContain(secret);
@@ -192,7 +202,7 @@ describe('the audit collection is append-only', () => {
   });
 });
 
-// ── withGuards ordering — the architecture in one wrapper ────────────────────
+// ── withGuards ordering: the architecture in one wrapper ─────────────────────
 
 describe('withGuards', () => {
   const ctx = () => ({ userId: String(user._id), sessionId: 'sess-1', runId: 'run-1' });
@@ -217,10 +227,9 @@ describe('withGuards', () => {
     });
     const probe = getTool('probe_sqli');
     const result = await probe.handler({ url: 'https://api.example.com/x' }, ctx());
-    // probe_sqli is implemented as of Phase 8, so this no longer returns
-    // notImplemented. api.example.com is not reachable from CI, so what matters
-    // here is that the call was PERMITTED and produced a structured result
-    // rather than a permission error.
+    // api.example.com is not reachable from CI, so what matters here is that
+    // the call was PERMITTED and produced a structured result rather than a
+    // permission error.
     expect(result.family).toBe('sqli');
     expect(result).toHaveProperty('findings');
 
@@ -299,10 +308,10 @@ describe('withGuards', () => {
 // ── HTTP surface ─────────────────────────────────────────────────────────────
 
 describe('GET /api/mcp/tools', () => {
-  it('returns all nine with generated schemas', async () => {
+  it('returns every tool with generated schemas', async () => {
     const res = await request(app).get('/api/mcp/tools');
     expect(res.status).toBe(200);
-    expect(res.body.data.count).toBe(9);
+    expect(res.body.data.count).toBe(EXPECTED_TOOLS.length);
     expect(res.body.data.generatedFrom).toBe('zod');
     for (const t of res.body.data.tools) {
       expect(t.inputSchema.$schema, t.name).toMatch(/json-schema/);
@@ -313,7 +322,9 @@ describe('GET /api/mcp/tools', () => {
   it('describes every risk class for the permission sheet', async () => {
     const res = await request(app).get('/api/mcp/tools');
     const names = res.body.data.riskClasses.map((c) => c.name).sort();
-    expect(names).toEqual(['deploy.write', 'local.compute', 'network.probe', 'network.read']);
+    expect(names).toEqual(
+      ['deploy.write', 'local.compute', 'local.fs.read', 'local.process', 'network.probe', 'network.read'],
+    );
     const probe = res.body.data.riskClasses.find((c) => c.name === 'network.probe');
     expect(probe.autoGranted).toBe(false);
   });
@@ -393,7 +404,7 @@ describe('a later grant supersedes an earlier one, in both directions', () => {
     expect(store.check({ ...ctx, riskClass: RISK_CLASS.DEPLOY_WRITE }).allowed).toBe(true);
   });
 
-  it('a later DOWNGRADE also takes effect — the dangerous direction', () => {
+  it('a later DOWNGRADE also takes effect: the dangerous direction', () => {
     const store = new GrantStore();
     store.grant({ ...ctx, riskClass: RISK_CLASS.DEPLOY_WRITE, confirmed: true });
     store.grant({ ...ctx, riskClass: RISK_CLASS.DEPLOY_WRITE, confirmed: false });

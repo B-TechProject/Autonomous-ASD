@@ -1,14 +1,14 @@
 /**
- * THE MCP REGISTRY — one file owns every tool.
+ * THE MCP REGISTRY: one file owns every tool.
  *
- * docs/02_TRD.md §5.1. This is the headline of the project: agents never call
- * axios, they call a registered tool, and every call is schema-validated,
+ * docs/02_TRD.md §5.1. This is the core of the design: agents never call an
+ * HTTP client, they call a registered tool, and every call is schema-validated,
  * permission-checked, SSRF-guarded and audited.
  *
  * The registry is the single source of truth. /api/mcp/tools serves JSON Schemas
- * GENERATED from these Zod definitions (z.toJSONSchema) — never hand-written,
- * because a hand-written schema drifts from the validator within weeks and then
- * the Tool Registry page is lying to the examiner.
+ * GENERATED from these Zod definitions (z.toJSONSchema), never hand-written,
+ * because a hand-written schema drifts from the validator within weeks and the
+ * Tool Registry page ends up describing tools that no longer exist.
  */
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
@@ -18,11 +18,11 @@ import { EgressError } from './egress.js';
 import { logger } from '../lib/logger.js';
 
 export const mcp = new McpServer(
-  { name: 'agentiq', version: '2.0.0' },
+  { name: 'agentiq', version: '1.0.0' },
   { capabilities: { tools: {} } },
 );
 
-/** Mirror of everything registered — drives /api/mcp/tools and the permission gate. */
+/** Mirror of everything registered: drives /api/mcp/tools and the permission gate. */
 export const TOOLS = [];
 
 /** Reset between test cases. Not used at runtime. */
@@ -70,7 +70,7 @@ export function withGuards({ name, riskClass, inputSchema, handler }) {
         throw err;
       }
 
-      // ── 2. schema validation — BEFORE any I/O ────────────────────────────
+      // ── 2. schema validation: BEFORE any I/O ─────────────────────────────
       const parsed = inputSchema ? inputSchema.safeParse(rawInput) : { success: true, data: rawInput };
       if (!parsed.success) {
         outcome = OUTCOME.ERROR;
@@ -87,8 +87,8 @@ export function withGuards({ name, riskClass, inputSchema, handler }) {
       outcome = OUTCOME.OK;
       return result;
     } catch (err) {
-      // An SSRF refusal is recorded distinctly — these rows are the most
-      // persuasive thing in the whole product (docs/03_App_Flow.md B6).
+      // An SSRF refusal is recorded distinctly: these rows are the clearest
+      // evidence that the egress guard works (docs/03_App_Flow.md B6).
       if (err instanceof EgressError) {
         outcome = err.isSsrfBlock
           ? OUTCOME.BLOCKED_SSRF
@@ -151,7 +151,7 @@ const shapeOf = (schema) => (schema instanceof z.ZodObject ? schema.shape : unde
  * The identity is fixed at REGISTRATION time rather than read per call, because
  * an MCP session belongs to exactly one authenticated caller for its whole
  * life. Binding it here is what lets audit rows name the user who made the
- * call — the previous code passed `userId: extra?.sessionId ? null : null`,
+ * call: the previous code passed `userId: extra?.sessionId ? null : null`,
  * which is null on both branches, so every tool call arriving over MCP was
  * audited against nobody.
  */
@@ -170,17 +170,16 @@ function attachTool(server, tool, { userId = null, sessionId = 'mcp' } = {}) {
  * A FRESH McpServer carrying every registered tool, bound to one caller.
  *
  * Why this exists: `mcp` is a module singleton, and the SDK's connect() binds a
- * server to ONE transport. The HTTP transport called mcp.connect() for every
- * session, so opening a second concurrent session threw and the client got a
- * 500 — AGENTIQ's remote MCP endpoint supported exactly one client at a time.
- * Two browser tabs, or Claude Desktop alongside the web UI, and one of them
- * broke. Found in Phase 15 by testing two sessions instead of one.
+ * server to ONE transport. Connecting the singleton for every HTTP session
+ * means a second concurrent session throws and its client gets a 500, so the
+ * remote MCP endpoint would serve exactly one client at a time. Two browser
+ * tabs, or Claude Desktop alongside the web UI, and one of them breaks.
  *
  * The singleton stays for stdio, where the process genuinely serves one client.
  */
 export function createMcpServer({ userId = null, sessionId = 'mcp' } = {}) {
   const server = new McpServer(
-    { name: 'agentiq', version: '2.0.0' },
+    { name: 'agentiq', version: '1.0.0' },
     { capabilities: { tools: {} } },
   );
   for (const tool of TOOLS) attachTool(server, tool, { userId, sessionId });
@@ -195,7 +194,7 @@ export function getTool(name) {
 /**
  * The public registry view: JSON Schemas GENERATED from the Zod definitions.
  *
- * `io: 'input'` matters — a field with a default is not required *of the
+ * `io: 'input'` matters: a field with a default is not required *of the
  * caller*, and reporting it as required would make the published schema
  * disagree with the validator that actually runs.
  */

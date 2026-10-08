@@ -1,5 +1,5 @@
 /**
- * OpenAPI ingestion — Phase 9.
+ * OpenAPI ingestion.
  *
  * docs/01_PRD.md F4 acceptance criteria:
  *   real specs parse
@@ -7,8 +7,8 @@
  *   a malformed spec produces a helpful error, not a stack trace
  *
  * Tested against both fixture specs and a real Petstore 3.1 document. The
- * fixture specs are the same files Phase 14 will measure the grounding
- * ablation on, so parsing them here is not a toy exercise.
+ * fixture specs are the same files the grounding ablation is measured on, so
+ * parsing them here is not a toy exercise.
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
@@ -208,12 +208,12 @@ describe('importSpecFromText', () => {
     expect(JSON.stringify(spec.operations)).not.toContain('$ref');
   });
 
-  it('imports BOTH fixture specs — the Phase 14 measurement targets', async () => {
+  it('imports BOTH fixture specs, the grounding-ablation targets', async () => {
     const text = await readFile(FIXTURE_SPEC, 'utf8');
     const { spec } = await importSpecFromText({
       userId: user._id, text, runTool: runner(),
     });
-    expect(spec.operationCount).toBe(6);
+    expect(spec.operationCount).toBe(8);
     expect(spec.securitySchemes.map((s) => s.name)).toContain('bearerAuth');
   });
 
@@ -228,7 +228,7 @@ describe('importSpecFromText', () => {
   it('rejects a document with no operations rather than storing an empty spec', async () => {
     // A path entry carrying no HTTP method: structurally valid OpenAPI, but
     // there is nothing to generate tests against. (`paths: {}` is rejected
-    // earlier by swagger-parser's own validation, which is also correct — this
+    // earlier by swagger-parser's own validation, which is also correct: this
     // covers the case that reaches OUR check.)
     const err = await importSpecFromText({
       userId: user._id,
@@ -252,7 +252,7 @@ describe('importSpecFromText', () => {
   });
 });
 
-describe('importSpecFromUrl — the SSRF surface', () => {
+describe('importSpecFromUrl: the SSRF surface', () => {
   it('REFUSES a spec URL pointing at the cloud metadata endpoint', async () => {
     // "Import this spec from 169.254.169.254" is a credential-theft attempt in
     // a helpful costume. The fetch goes through http_request, so the egress
@@ -374,7 +374,7 @@ describe('POST /api/specs/import', () => {
   });
 });
 
-describe('GET /api/specs/:id — same IDOR discipline as runs', () => {
+describe('GET /api/specs/:id: same IDOR discipline as runs', () => {
   it('returns 404 for another user spec', async () => {
     const other = await User.create({
       email: 'other@example.com', displayName: 'Other',

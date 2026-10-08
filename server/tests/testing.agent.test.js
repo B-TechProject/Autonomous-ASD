@@ -1,12 +1,12 @@
 /**
- * Testing Agent v2 — generation, repair, execution.
+ * Testing Agent: generation, repair, execution.
  *
  * The LLM is stubbed throughout: docs/02_TRD.md §11 says CI must never depend
- * on a provider being up. What is measured here is MY pipeline — prompt
+ * on a provider being up. What is measured here is the pipeline itself: prompt
  * construction, repair, schema enforcement, discard accounting, and the
  * separation between proposing an assertion and judging it.
  *
- * Measuring the MODEL's structural validity against a real provider is Phase 14
+ * Measuring a real model's structural validity is the evaluation harness's job
  * (docs/01_PRD.md F10), and is deliberately not faked here.
  */
 import { describe, it, expect } from 'vitest';
@@ -15,7 +15,7 @@ import {
   generationSchema, SYSTEM_PROMPT,
 } from '../src/agents/testing.agent.js';
 import { parseLooseJson, extractJson, unwrapArray, normaliseSyntax } from '../src/services/jsonRepair.js';
-import { evaluateAssertions } from '../src/mcp/tools/run_test_case.js';
+import { evaluateAssertions, statusMatches } from '../src/mcp/tools/run_test_case.js';
 import { generateJSON, LLM_ERROR, estimateCostUsd, providerOrder } from '../src/services/llm.js';
 
 /** A well-formed generation, as a good model would return it. */
@@ -110,7 +110,7 @@ describe('JSON repair pipeline', () => {
 
 describe('repair recovers realistic model output', () => {
   // 50 samples of the shapes models actually emit. This measures the REPAIR
-  // PIPELINE's recovery rate — not a model's quality, which is Phase 14.
+  // PIPELINE's recovery rate, not a model's quality (the evaluation measures that).
   const body = JSON.stringify(GOOD);
   const SAMPLES = [
     body,
@@ -138,8 +138,8 @@ describe('repair recovers realistic model output', () => {
 
 describe('prompt', () => {
   it('never instructs the model to weaken an assertion', () => {
-    // Sem 6 rewrote GET + expected 400 into expected 200. The prompt now says
-    // the opposite, explicitly.
+    // Rewriting GET + expected 400 into expected 200 would edit the test until
+    // it passes. The prompt forbids it explicitly.
     expect(SYSTEM_PROMPT).toMatch(/Never weaken an assertion/i);
     expect(SYSTEM_PROMPT).toMatch(/Do not rewrite it to expect 200/i);
   });
@@ -186,7 +186,7 @@ describe('joinUrl', () => {
   });
 
   /**
-   * REGRESSION — a base that is already a COMPLETE ENDPOINT.
+   * REGRESSION: a base that is already a COMPLETE ENDPOINT.
    *
    * Every real target URL has a path, and the model routinely restates it or
    * asks for a query string. Both produced URLs that 404'd, so a generated
@@ -219,7 +219,7 @@ describe('generateCases', () => {
   const base = { url: 'https://api.example.com', method: 'GET', description: 'user API' };
 
   /**
-   * REGRESSION — one bad case must not sink the batch.
+   * REGRESSION: one bad case must not sink the batch.
    *
    * generationSchema used to validate each case inside the envelope, which made
    * the discard-and-count path below it unreachable: four perfect cases plus one
@@ -251,7 +251,7 @@ describe('generateCases', () => {
     expect(r.cases).toHaveLength(1);
   });
 
-  it('treats a null body as absent — models write "body": null for GET', async () => {
+  it('treats a null body as absent: models write "body": null for GET', async () => {
     const withNullBody = {
       name: 'ok', intent: 'i', method: 'GET', path: '', headers: {}, body: null,
       category: 'positive', assertions: [{ kind: 'status', expected: 200 }],
@@ -268,7 +268,7 @@ describe('generateCases', () => {
     expect(r.discarded).toBe(0);
   });
 
-  it('reports tokens and cost for Chapter 4', async () => {
+  it('reports tokens and cost for the evaluation', async () => {
     const r = await generateCases({ ...base, llm: stubLlm(GOOD) });
     expect(r.tokens).toEqual({ input: 100, output: 200 });
     expect(r.costUsd).toBeCloseTo(0.0001);
@@ -295,7 +295,7 @@ describe('generateCases', () => {
   });
 });
 
-describe('failure is visible — never a fabricated fallback', () => {
+describe('failure is visible, never a fabricated fallback', () => {
   it('THROWS when the model cannot produce usable output', async () => {
     const failing = async () => {
       const err = new Error('Generation failed after trying groq');
@@ -308,20 +308,20 @@ describe('failure is visible — never a fabricated fallback', () => {
   });
 
   it('THROWS rather than returning an empty successful run', async () => {
-    // Sem 6 returned three hardcoded cases here, so a broken run looked clean.
+    // Hardcoded cases returned here would make a broken run look clean.
     const allInvalid = stubLlm({ cases: [] });
     await expect(runTestingAgent({
       url: 'https://api.x', description: 'd', llm: allInvalid, runTool: async () => ({}),
     })).rejects.toThrow();
   });
 
-  it('defines no fallback cases in CODE (comments about Sem 6 are fine)', async () => {
+  it('defines no fallback cases in executable code', async () => {
     const { readFile } = await import('node:fs/promises');
     const raw = await readFile(
       new URL('../src/agents/testing.agent.js', import.meta.url), 'utf8',
     );
-    // The file documents what Sem 6 did wrong, so the names appear in prose.
-    // What must not exist is a fallback literal in executable code.
+    // Comments may describe the rule. What must not exist is a fallback
+    // literal in executable code, so comments are stripped before matching.
     const code = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
     expect(code).not.toMatch(/Fallback Valid Request|Fallback Invalid|Fallback Edge/i);
     expect(code).not.toMatch(/const\s+FALLBACK|FALLBACK_CASES|SAFE FALLBACK/i);
@@ -347,15 +347,16 @@ describe('executeCases', () => {
     expect(results[0].intent).toBe('happy path');
   });
 
-  it('passes assertions through unchanged — the agent does not edit them', async () => {
+  it('passes assertions through unchanged: the agent does not edit them', async () => {
     let seen = null;
     const runTool = async (_n, input) => { seen = input.assertions; return { status: 'pass', assertions: [] }; };
     const { cases } = await generateCases({
       url: 'https://api.example.com', description: 'd', llm: stubLlm(GOOD),
     });
     await executeCases({ cases: [cases[1]], runTool });
-    // The negative case expected 404 and must still expect 404.
-    expect(seen).toEqual([{ kind: 'status', expected: 404 }]);
+    // The negative case expected 404 and must still expect 404. Confidence
+    // defaults to 'high', filled in by the schema, since the model omitted it.
+    expect(seen).toEqual([{ kind: 'status', expected: 404, confidence: 'high' }]);
   });
 });
 
@@ -368,6 +369,7 @@ describe('summarise', () => {
     ], 2);
     expect(s).toEqual({
       totalTests: 3, passed: 1, failed: 1, errored: 1, discarded: 2, assertionsEvaluated: 3,
+      softFailed: 0,
     });
   });
 });
@@ -375,9 +377,9 @@ describe('summarise', () => {
 // ── The separation that makes results trustworthy ────────────────────────────
 
 describe('the model proposes assertions; it never judges them', () => {
-  it('a wrong expectation FAILS — the pipeline does not quietly correct it', () => {
-    // Sem 6 rewrote GET + 400 into 200 so the case passed. Here the assertion
-    // stands and the result is an honest failure.
+  it('a wrong expectation FAILS: the pipeline does not quietly correct it', () => {
+    // Rewriting GET + 400 into 200 would make the case pass. Here the
+    // assertion stands and the result is an honest failure.
     const results = evaluateAssertions(
       [{ kind: 'status', expected: 400 }],
       { status: 200, headers: {}, body: '{}', responseTimeMs: 10 },
@@ -387,7 +389,7 @@ describe('the model proposes assertions; it never judges them', () => {
     expect(results[0].actual).toBe('200');
   });
 
-  it('evaluation is deterministic — same response, same verdict', () => {
+  it('evaluation is deterministic: same response, same verdict', () => {
     const response = { status: 200, headers: { 'content-type': 'application/json' }, body: '{"id":1}', responseTimeMs: 5 };
     const assertions = [
       { kind: 'status', expected: 200 },
@@ -398,6 +400,61 @@ describe('the model proposes assertions; it never judges them', () => {
     const b = evaluateAssertions(assertions, response);
     expect(a).toEqual(b);
     expect(a.every((r) => r.pass)).toBe(true);
+  });
+});
+
+// ── Status equivalence: a defensible client-error guess is not a failure ──────
+
+describe('status equivalence', () => {
+  it('accepts 404 where 400 was expected, and marks the actual as accepted', () => {
+    const [r] = evaluateAssertions(
+      [{ kind: 'status', expected: 400 }],
+      { status: 404, headers: {}, body: '{}', responseTimeMs: 1 },
+    );
+    expect(r.pass).toBe(true);
+    expect(r.actual).toContain('404');
+    expect(r.actual).toContain('equivalent to 400');
+  });
+
+  it('treats 401 and 403 as equivalent auth rejections', () => {
+    expect(statusMatches(401, 403)).toBe(true);
+    expect(statusMatches(403, 401)).toBe(true);
+  });
+
+  it('never crosses classes: a 4xx guess cannot mask a 2xx or 5xx', () => {
+    expect(statusMatches(400, 200)).toBe(false); // missing validation is a real signal
+    expect(statusMatches(404, 500)).toBe(false); // an unhandled crash is a real signal
+    expect(statusMatches(401, 404)).toBe(false); // different classes do not match
+  });
+
+  it('leaves an exact match unannotated', () => {
+    const [r] = evaluateAssertions(
+      [{ kind: 'status', expected: 200 }],
+      { status: 200, headers: {}, body: '{}', responseTimeMs: 1 },
+    );
+    expect(r.pass).toBe(true);
+    expect(r.actual).toBe('200');
+  });
+});
+
+// ── Confidence rides along on every result ────────────────────────────────────
+
+describe('assertion confidence', () => {
+  it('defaults to high when the assertion did not set it', () => {
+    const [r] = evaluateAssertions(
+      [{ kind: 'status', expected: 200 }],
+      { status: 200, headers: {}, body: '{}', responseTimeMs: 1 },
+    );
+    expect(r.confidence).toBe('high');
+  });
+
+  it('carries an explicit low confidence onto a missed assertion', () => {
+    const [r] = evaluateAssertions(
+      [{ kind: 'jsonPathEquals', path: '$.nope', value: 1, confidence: 'low' }],
+      { status: 200, headers: {}, body: '{"id":1}', responseTimeMs: 1 },
+    );
+    expect(r.pass).toBe(false);
+    expect(r.confidence).toBe('low');
   });
 });
 

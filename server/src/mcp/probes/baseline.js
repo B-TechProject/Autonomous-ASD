@@ -1,14 +1,13 @@
 /**
- * Baseline differential — the false-positive control.
+ * Baseline differential: the false-positive control.
  *
  * docs/01_PRD.md F3: "Every probe first sends a benign request and stores the
  * baseline (status, length, content-type, timing band). A finding requires a
  * MATERIAL DEVIATION from baseline, not an absolute condition."
  *
- * This is what kills Sem 6's rule that any HTTP 500 meant SQL injection. An
- * endpoint that returns 500 for everything — including a completely benign
- * request — is broken, not injectable, and reporting it as a vulnerability is
- * the kind of finding that destroys trust in every other finding in the report.
+ * An endpoint that returns 500 for everything, including a completely benign
+ * request, is broken, not injectable. Reporting it as a vulnerability is the
+ * kind of finding that destroys trust in every other finding.
  *
  * The comparison is deliberately conservative. When the baseline and the
  * payload response are indistinguishable, the correct answer is "no evidence",
@@ -47,7 +46,7 @@ export function describeBaseline(b) {
  * Compares a probe response against the baseline.
  *
  * `material` is true only when something changed that a defect could plausibly
- * explain. Length alone is not material — a response echoing a longer input is
+ * explain. Length alone is not material: a response echoing a longer input is
  * naturally longer, and treating that as a signal would flag every endpoint
  * that reflects a parameter.
  */
@@ -81,7 +80,7 @@ export function compare(baseline, response) {
 }
 
 /**
- * True when the endpoint is broken regardless of input — 5xx on a BENIGN
+ * True when the endpoint is broken regardless of input: 5xx on a BENIGN
  * request. Probes must not report anything as a vulnerability in this state:
  * every payload will also produce a 500 and every family would fire at once.
  */
@@ -119,7 +118,6 @@ export function cleanResult(family, owasp, checked) {
   return {
     family,
     owasp,
-    notImplemented: false,
     checked,
     findings: [],
   };

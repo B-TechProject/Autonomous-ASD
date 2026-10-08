@@ -18,7 +18,7 @@ export default defineConfig({
       exclude: [
         'src/index.js',
         /**
-         * stdio.js IS tested — tests/transport.test.js spawns it as a real
+         * stdio.js IS tested: tests/transport.test.js spawns it as a real
          * child process and speaks JSON-RPC to it, which is the same handshake
          * Claude Desktop performs. v8 coverage cannot instrument a subprocess,
          * so it reported 0% and dragged the gated tree down. Excluding it is
@@ -30,9 +30,7 @@ export default defineConfig({
 
       /**
        * docs/02_TRD.md §11 gates coverage at 70% on the two trees that carry
-       * the project's actual contribution: the MCP tool layer and the agents.
-       * Enabled in Phase 15, as planned — the trees did not exist before
-       * Phase 4.
+       * the core of the design: the MCP tool layer and the agents.
        *
        * Deliberately scoped rather than global. A single repo-wide number is
        * easy to game with tests for trivial modules while the load-bearing code

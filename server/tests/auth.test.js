@@ -1,9 +1,9 @@
 /**
  * Auth integration tests against a real in-memory MongoDB.
  *
- * Covers the unified User model (docs/02_TRD.md §9) and the Sem 6 defects that
- * the rewrite closes: the password hash being returned to the client, the two
- * separate user collections, and email enumeration on login.
+ * Covers the unified User model (docs/02_TRD.md §9) and the defects it is
+ * designed to prevent: the password hash reaching the client, split user
+ * collections, and email enumeration on login.
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
@@ -42,7 +42,7 @@ describe('POST /api/auth/register', () => {
     expect(res.body.data.user.email).toBe('adarsh@example.com'); // normalised
   });
 
-  it('NEVER returns the password hash (Sem 6 returned the whole document)', async () => {
+  it('NEVER returns the password hash', async () => {
     const res = await request(app).post('/api/auth/register').send(CREDENTIALS);
     expect(res.body.data.user).not.toHaveProperty('passwordHash');
     expect(res.body.data.user).not.toHaveProperty('password');

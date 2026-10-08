@@ -1,5 +1,5 @@
 /**
- * MEASUREMENTS 2 & 3 — test adequacy (mutation score) and the grounding ablation.
+ * MEASUREMENTS 2 & 3: test adequacy (mutation score) and the grounding ablation.
  *
  * docs/01_PRD.md F10 §2 and §3. They share a module because they share the
  * expensive half: generation. The ablation IS the same measurement run twice,
@@ -13,7 +13,7 @@
  * A mutant is KILLED when an assertion that PASSED at baseline FAILS against
  * the mutant. Comparing to the baseline rather than counting raw failures is
  * what stops an already-broken test from being credited with a kill it did not
- * earn — a suite full of wrong assertions would otherwise score brilliantly.
+ * earn: a suite full of wrong assertions would otherwise score brilliantly.
  *
  * ── WHY THIS IS A FAIR ABLATION ─────────────────────────────────────────────
  * Same model, same temperature, same case count, same endpoints, same mutants,
@@ -32,7 +32,7 @@ import { listen, grantFor, runTool, CONTEXT, ratio } from './lib.js';
  *
  * generateCases() resolves each case to an ABSOLUTE url at generation time, so
  * the only way to run the identical suite elsewhere is to swap the origin.
- * Path, query and every assertion are untouched — which is the point: the suite
+ * Path, query and every assertion are untouched, which is the point: the suite
  * must be bit-identical across baseline and mutants, or the comparison means
  * nothing.
  */
@@ -67,7 +67,7 @@ function passedSet(results) {
  * Loads a FRESH instance of the hardened app.
  *
  * ESM caches modules by full specifier, so the query string forces a new module
- * instance — which matters because each instance carries its own
+ * instance, which matters because each instance carries its own
  * express-rate-limit counter. Sharing one app across nine servers would let the
  * harness throttle itself and record 429s as mutant kills, which would be a
  * completely fabricated result.
@@ -78,7 +78,7 @@ async function freshHardenedApp(tag) {
 }
 
 export async function measureMutation({ specText, repeats = 3, log = () => {} }) {
-  // Grounding comes from the parse_openapi TOOL — local.compute, audited like
+  // Grounding comes from the parse_openapi TOOL: local.compute, audited like
   // everything else. No database is involved.
   const spec = await runTool('parse_openapi', { spec: specText });
 
@@ -92,7 +92,7 @@ export async function measureMutation({ specText, repeats = 3, log = () => {} })
    * repeats push ~120 requests through each app instance. Reusing instances
    * across repeats tripped that limiter, and the harness correctly aborted
    * rather than record its own 429s as mutant kills. A new module instance per
-   * repeat carries a new limiter, which is the honest fix — raising the
+   * repeat carries a new limiter, which is the honest fix: raising the
    * fixture's limit would have been tuning the system under test.
    */
   async function standUp(repeat) {
@@ -115,7 +115,7 @@ export async function measureMutation({ specText, repeats = 3, log = () => {} })
   try {
     /**
      * REPEATS. Generation is stochastic, so a single sample per arm can put a
-     * counterintuitive headline in Chapter 4 that is really just noise. Each arm
+     * counterintuitive headline in the report that is really just noise. Each arm
      * is run `repeats` times and the report gives the mean with the observed
      * range, so the ablation is a claim about a distribution rather than about
      * one lucky or unlucky draw.
@@ -235,7 +235,7 @@ export async function measureMutation({ specText, repeats = 3, log = () => {} })
  * A kill requires an assertion that passed at baseline to fail now.
  *
  * An assertion that was ALREADY failing tells us nothing about the mutant, and
- * an error (a transport failure, say) is not evidence either — so only a clean
+ * an error (a transport failure, say) is not evidence either, so only a clean
  * pass→fail transition counts.
  */
 function detectKill(basePassed, mutantResults) {

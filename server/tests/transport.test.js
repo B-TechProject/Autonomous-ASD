@@ -1,7 +1,7 @@
 /**
  * MCP transports.
  *
- * The stdio test speaks real JSON-RPC to a real child process — the same
+ * The stdio test speaks real JSON-RPC to a real child process: the same
  * handshake Claude Desktop performs. That is the demo in docs/03_App_Flow.md
  * Part E step 8, so it is worth proving it works rather than assuming.
  */
@@ -82,7 +82,7 @@ describe('stdio transport', () => {
     expect(init.result.capabilities).toHaveProperty('tools');
   }, 30_000);
 
-  it('lists all nine tools to an external client', async () => {
+  it('lists every tool to an external client', async () => {
     const { responses } = await talkToStdioServer(
       [
         INITIALISE,
@@ -97,7 +97,7 @@ describe('stdio transport', () => {
     expect(names).toEqual([...EXPECTED_TOOLS].sort());
   }, 30_000);
 
-  it('writes nothing but JSON-RPC to stdout — logs must go to stderr', async () => {
+  it('writes nothing but JSON-RPC to stdout: logs must go to stderr', async () => {
     // A single stray console.log corrupts the protocol stream and the client
     // disconnects with a parse error. This is the most common way to break a
     // stdio MCP server, so it is asserted rather than assumed.
@@ -121,20 +121,19 @@ describe('streamable-HTTP transport', () => {
     // swallow /tools, /audit and /grants.
     const res = await request(app).get('/api/mcp/tools');
     expect(res.status).toBe(200);
-    expect(res.body.data.count).toBe(9);
+    expect(res.body.data.count).toBe(EXPECTED_TOOLS.length);
   });
 });
 
 /**
  * A REAL MCP SESSION OVER HTTP.
  *
- * Until Phase 15 the only HTTP-transport tests were "returns 401" and "does not
- * shadow the sibling routes" — so the claim that a remote MCP client can drive
- * AGENTIQ's tools over HTTP was never actually exercised. transport.js sat at
- * 3.7% line coverage. These tests perform the same initialise -> tools/list
- * handshake a real client performs, over the authenticated endpoint.
+ * Checking only "returns 401" and "does not shadow the sibling routes" would
+ * leave the claim that a remote MCP client can drive AGENTIQ's tools over HTTP
+ * unexercised. These tests perform the same initialise -> tools/list handshake
+ * a real client performs, over the authenticated endpoint.
  *
- * (stdio.js reads as 0% in the coverage table and is NOT untested — the tests
+ * (stdio.js reads as 0% in the coverage table and is NOT untested: the tests
  * above drive it as a spawned child process, which v8 coverage cannot see into.
  * It is excluded in vitest.config.js rather than left looking neglected.)
  */
@@ -189,7 +188,7 @@ describe('streamable-HTTP transport: a real session', () => {
     expect(rpc?.result?.serverInfo?.name).toBe('agentiq');
   });
 
-  it('lists all nine tools to a client over HTTP', async () => {
+  it('lists every tool to a client over HTTP', async () => {
     const init = await post(INITIALISE);
     const sessionId = init.headers['mcp-session-id'];
 
@@ -208,7 +207,7 @@ describe('streamable-HTTP transport: a real session', () => {
 
   it('refuses an unknown session id rather than silently opening a new one', async () => {
     // Silently creating a session would look like success while losing the
-    // client's context — a much harder failure to diagnose than a 404.
+    // client's context: a much harder failure to diagnose than a 404.
     const res = await post({ jsonrpc: '2.0', id: 3, method: 'tools/list', params: {} },
       '00000000-0000-4000-8000-000000000000');
     expect(res.status).toBe(404);
@@ -223,13 +222,12 @@ describe('streamable-HTTP transport: a real session', () => {
   });
 
   /**
-   * REGRESSION — two clients at once.
+   * REGRESSION: two clients at once.
    *
-   * transport.js called connect() on the MODULE SINGLETON McpServer for every
-   * session, and the SDK binds a server to one transport, so the second
-   * concurrent client received a 500. Two browser tabs, or Claude Desktop
-   * alongside the web UI, and one of them was broken. Every prior test opened
-   * exactly one session, which is why it survived to Phase 15.
+   * The SDK binds an McpServer to one transport, so connecting a module
+   * singleton for every session makes the second concurrent client receive a
+   * 500. Two browser tabs, or Claude Desktop alongside the web UI, and one of
+   * them breaks. A suite that only ever opens one session cannot catch that.
    */
   it('serves two concurrent clients without either breaking', async () => {
     const a = await post(INITIALISE);

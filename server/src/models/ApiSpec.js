@@ -1,10 +1,9 @@
 /**
- * ApiSpec — an imported OpenAPI document and its extracted operations.
+ * ApiSpec: an imported OpenAPI document and its extracted operations.
  *
- * docs/02_TRD.md §9. This is the honest form of the "retrieval-augmented"
- * claim in the Sem 6 abstract: retrieve the endpoint's DECLARED contract and
- * ground generation in it. No vector database, no embeddings — the PRD cuts
- * those explicitly (docs/01_PRD.md §4) because specification retrieval is what
+ * docs/02_TRD.md §9. Retrieval here means fetching the endpoint's DECLARED
+ * contract and grounding generation in it. No vector database, no embeddings:
+ * docs/01_PRD.md §4 rules those out, because specification retrieval is what
  * the problem actually needs.
  */
 import mongoose from 'mongoose';
@@ -39,14 +38,11 @@ const apiSpecSchema = new mongoose.Schema({
   sourceFilename: { type: String, default: null },
 
   /**
-   * The raw document.
-   *
-   * Stored inline when small. docs/05_AWS_ARCHITECTURE.md moves large specs to
-   * S3 — `s3Key` points there and `raw` is left null, so a 5 MB spec does not
-   * sit inside a Mongo document. The threshold is in spec.service.js.
+   * The raw document, kept only when small (the threshold is in
+   * spec.service.js). Larger documents keep just their extracted operations,
+   * so a multi-megabyte spec never sits inside a Mongo document.
    */
   raw: { type: String, default: null },
-  s3Key: { type: String, default: null },
   byteSize: { type: Number, default: 0 },
 
   operations: { type: [operationSchema], default: [] },

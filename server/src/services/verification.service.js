@@ -1,7 +1,7 @@
 /**
  * Email verification.
  *
- * ── THE DECISIONS WORTH DEFENDING ───────────────────────────────────────────
+ * ── DESIGN DECISIONS ────────────────────────────────────────────────────────
  *
  * 1. TOKENS ARE HASHED AT REST. See models/EmailVerification.js. The plaintext
  *    exists only in the email.
@@ -17,18 +17,17 @@
  * 4. THE TOKEN IS RETURNED TO THE CALLER ONLY WHEN IT WAS NOT ACTUALLY
  *    DELIVERED, AND NEVER IN PRODUCTION.
  *
- *    The condition is DELIVERY, not configuration. The first version asked
- *    "is a provider configured?", which is a different question: Resend's free
- *    tier refuses any recipient except the account owner, so a perfectly
- *    configured server can still fail to deliver — and that left the user with
- *    a 403, no email, and no link. Keying on what actually happened means a
- *    failed send still leaves a developer a way forward, while production
- *    reveals nothing regardless.
+ *    The condition is DELIVERY, not configuration. "Is a provider configured?"
+ *    is a different question: Resend's free tier refuses any recipient except
+ *    the account owner, so a perfectly configured server can still fail to
+ *    deliver, leaving the user with no email and no link. Keying on what
+ *    actually happened gives a developer a way forward after a failed send,
+ *    while production reveals nothing regardless.
  *
  * 5. VERIFICATION IS SOFT. An unverified user can sign in and use the product;
- *    the UI shows a banner. A demo that can be locked out by a spam filter is
- *    worse than one where verification is advisory, and the report says so
- *    rather than implying an enforcement that is not there.
+ *    the UI shows a banner. Being locked out by a spam filter is worse than
+ *    verification being advisory, and nothing here claims an enforcement that
+ *    is not there.
  */
 import { EmailVerification, TOKEN_TTL_MS, generateToken, hashToken } from '../models/EmailVerification.js';
 import { User } from '../models/User.js';
@@ -43,7 +42,7 @@ export const VERIFY_RESULT = {
   EXPIRED: 'expired',
 };
 
-/** Where the emailed link points — the app, which then calls the API. */
+/** Where the emailed link points: the app, which then calls the API. */
 export function verificationUrl(token) {
   const url = new URL('/verify', env.APP_BASE_URL);
   url.searchParams.set('token', token);
@@ -110,7 +109,7 @@ export async function issueVerification(user) {
  * Consumes a token.
  *
  * Every failure returns the same INVALID result rather than distinguishing
- * "no such token" from "wrong user" — a caller holding a token learns only
+ * "no such token" from "wrong user": a caller holding a token learns only
  * whether it worked.
  */
 export async function consumeVerification(rawToken) {
@@ -122,7 +121,7 @@ export async function consumeVerification(rawToken) {
   if (!record) return { result: VERIFY_RESULT.INVALID, user: null };
 
   // A second click on the same link is not an error worth alarming anyone
-  // about — say it is already done.
+  // about: say it is already done.
   if (record.usedAt) {
     const user = await User.findById(record.userId);
     return { result: VERIFY_RESULT.ALREADY_VERIFIED, user };

@@ -1,23 +1,20 @@
 /**
- * /api/request/send — the API client (docs/01_PRD.md F8).
+ * /api/request/send: the API client (docs/01_PRD.md F8).
  *
- * ── THIS ROUTE WAS A LIVE SSRF HOLE ─────────────────────────────────────────
- * It used to call `controllers/request.controller.js`, unrewritten Sem 6 code
- * that passed the user's URL straight to axios: no egress guard, no permission
- * check, no audit row. `POST /api/request/send` with
- * http://169.254.169.254/latest/meta-data/iam/security-credentials/ made the
- * server fetch the cloud metadata endpoint and return the body to the caller —
- * precisely the attack server/src/mcp/egress.js exists to prevent, reachable
- * through the front door.
+ * This route contains no HTTP client of its own. Everything goes through the
+ * `http_request` MCP tool, so it gets the same treatment as every other
+ * outbound request: permission gate, SSRF guard, byte cap, timeout, redirect
+ * re-validation and an audit row.
  *
- * It survived because tests/architecture.test.js only scanned
- * server/src/agents/**. The guard now covers controllers and routes too.
+ * That matters more here than anywhere else, because this route's whole job is
+ * "fetch whatever URL the user typed". Handing that URL straight to an HTTP
+ * library turns the server into an SSRF proxy: a request for
+ * http://169.254.169.254/latest/meta-data/iam/security-credentials/ would fetch
+ * the cloud metadata endpoint and return the body to the caller.
  *
- * Everything goes through the `http_request` MCP tool now, so this route gets
- * the same treatment as every other outbound request: permission gate, SSRF
- * guard, byte cap, timeout, redirect re-validation and an audit row. The route
- * contains no HTTP client of its own, which is the property that makes the
- * guarantee structural rather than a matter of remembering.
+ * tests/architecture.test.js scans routes and controllers as well as agents, so
+ * an HTTP client added here fails the build. The guarantee is structural rather
+ * than a matter of remembering.
  */
 import { Router } from 'express';
 import { z } from 'zod';
@@ -31,7 +28,7 @@ const sendSchema = z.object({
   /**
    * The scheme is checked HERE as well as in the egress guard.
    *
-   * z.url() accepts file:, gopher: and friends, and a file: URL has no host —
+   * z.url() accepts file:, gopher: and friends, and a file: URL has no host,
    * so it reached the permission gate and was refused with "no grant for ''",
    * which is a baffling thing to read when the real answer is "that scheme is
    * never allowed". The guard would have stopped it either way; this makes the
@@ -70,7 +67,7 @@ router.post('/send', protectRoute, async (req, res) => {
     const result = await getTool('http_request').handler(parsed.data, context);
     return ok(res, result);
   } catch (err) {
-    // A host the user has not approved is not an error page — it is the
+    // A host the user has not approved is not an error page: it is the
     // permission sheet, the same as everywhere else in the product.
     if (err.code === 'PERMISSION_DENIED') {
       let host = null;

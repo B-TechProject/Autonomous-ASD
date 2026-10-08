@@ -3,7 +3,7 @@
  *
  * docs/02_TRD.md §10: every response is { success, data } or
  * { success: false, error: { code, message, details? } }. One envelope, no
- * exceptions — the frontend should never have to guess a response's shape.
+ * exceptions: the frontend should never have to guess a response's shape.
  */
 
 export function ok(res, data, status = 200) {

@@ -15,7 +15,7 @@ process.env.JWT_SECRET = 'test-only-secret-not-valid-anywhere-000000000000000000
 process.env.MONGO_URI ??= 'mongodb://127.0.0.1:27017/agentiq-test';
 
 // Google OAuth deliberately left UNSET: the default test posture is an
-// unconfigured server, which is the case that crashed on boot in Sem 6.
+// unconfigured server, the configuration most likely to break a fresh clone.
 delete process.env.GOOGLE_CLIENT_ID;
 delete process.env.GOOGLE_CLIENT_SECRET;
 

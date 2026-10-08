@@ -5,10 +5,10 @@
  * at boot. The server prints a readable table of what is set and what is
  * missing, then exits non-zero if a REQUIRED variable is absent or malformed.
  *
- * There is no fallback for JWT_SECRET and there never will be. Sem 6 shipped a
- * hardcoded literal that reached a public repository (BUG-3); failing loudly at
- * boot is the correct behaviour and is cheap to fix, whereas a silent default is
- * a forged-token vulnerability that looks like a working server.
+ * There is no fallback for JWT_SECRET and there never will be. A hardcoded
+ * default eventually ends up in a public repository; failing loudly at boot is
+ * cheap to fix, whereas a silent default is a forged-token vulnerability that
+ * looks like a working server.
  */
 import path from 'node:path';
 import dotenv from 'dotenv';
@@ -25,7 +25,7 @@ const REPO_ROOT = path.resolve(SERVER_DIR, '..');
 export function loadDotenv() {
   // Never read a developer's .env during tests. dotenv skips variables that are
   // already set, but tests legitimately *delete* variables to assert the
-  // unconfigured path — and a deleted variable looks unset, so dotenv would
+  // unconfigured path, and a deleted variable looks unset, so dotenv would
   // refill it from disk. That makes results depend on whose machine is running:
   // green locally with credentials present, red in CI without them.
   if (process.env.NODE_ENV === 'test') return;
@@ -43,57 +43,70 @@ const boolFromString = z
 
 const port = z.coerce.number().int().positive().max(65535);
 
+const GENERATE_SECRET = 'Generate one with: ' +
+  "node -e \"console.log(require('crypto').randomBytes(48).toString('base64url'))\"";
+
 export const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: port.default(3001),
 
     // ── Required ─────────────────────────────────────────────────────────────
-    MONGO_URI: z.string().min(1, { error: 'MONGO_URI is required' }),
-    JWT_SECRET: z.string().min(32, {
-      error: 'JWT_SECRET must be at least 32 characters. Generate one with: ' +
-        "node -e \"console.log(require('crypto').randomBytes(48).toString('base64url'))\"",
+    MONGO_URI: z.string({ error: 'MONGO_URI is required' }).min(1, { error: 'MONGO_URI is required' }),
+    JWT_SECRET: z.string({ error: `JWT_SECRET is required. ${GENERATE_SECRET}` }).min(32, {
+      error: `JWT_SECRET must be at least 32 characters. ${GENERATE_SECRET}`,
     }),
+
+    // Dedicated key for encrypting stored secrets (provider keys, deploy tokens,
+    // runtime env), separate from JWT_SECRET so a leak of one does not expose the
+    // other. Optional: when unset, encryption falls back to a JWT_SECRET-derived
+    // key. When set it must be strong. See services/crypto.service.js.
+    ENCRYPTION_KEY: z.string().min(32, {
+      error: `ENCRYPTION_KEY must be at least 32 characters. ${GENERATE_SECRET}`,
+    }).optional(),
 
     // ── Origins ──────────────────────────────────────────────────────────────
     CORS_ORIGIN: z.string().default('http://localhost:5173'),
     APP_BASE_URL: z.url().default('http://localhost:5173'),
     API_BASE_URL: z.url().default('http://localhost:3001'),
 
-    // ── LLM providers (optional until Phase 7) ───────────────────────────────
-    // Gemini was dropped 17 Aug 2026: Bedrock covers the fallback role and gives
-    // access to many model families through one interface, so a second bespoke
-    // provider key earns nothing. See docs/05_AWS_ARCHITECTURE.md.
+    // ── LLM providers ────────────────────────────────────────────────────────
+    // Bedrock is the primary provider and Groq the fallback. Bedrock reaches many
+    // model families through one interface, so a third bespoke provider key
+    // would add nothing. See docs/05_AWS_ARCHITECTURE.md.
     GROQ_API_KEY: z.string().optional(),
     // Providers retire models on their own schedule; keep this swappable.
     GROQ_MODEL: z.string().optional(),
-    // Per-task overrides — see TASK_MODELS in services/llm.js.
+    // Per-task overrides: see TASK_MODELS in services/llm.js.
     GROQ_MODEL_EXPLAIN: z.string().optional(),
     BEDROCK_MODEL_EXPLAIN: z.string().optional(),
     LLM_PRIMARY: z.enum(['groq', 'bedrock']).default('bedrock'),
     LLM_FALLBACK: z.enum(['groq', 'bedrock']).default('groq'),
 
-    // ── AWS (optional — see docs/05_AWS_ARCHITECTURE.md) ─────────────────────
+    // ── AWS (optional: see docs/05_AWS_ARCHITECTURE.md) ──────────────────────
     // Deliberately no AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY: credentials come
     // from the default chain locally, an instance role on App Runner, and OIDC in
     // CI. A long-lived AWS key must never be read from a file in this repo.
+    //
+    // Declare a variable here only in the same change that adds the code reading
+    // it. Declared-but-unread config is worse than absent config: setting it
+    // clears the "Disabled" line at boot, which reads as a feature switching on.
     AWS_REGION: z.string().default('ap-south-1'),
-    AWS_S3_BUCKET: z.string().optional(),
-    AWS_SECRETS_ID: z.string().optional(),
     BEDROCK_MODEL_ID: z.string().optional(),
 
-    // ── Google OAuth (optional — absence must not break boot) ─────────────────
+    // ── Google OAuth (optional: absence must not break boot) ──────────────────
     GOOGLE_CLIENT_ID: z.string().optional(),
     GOOGLE_CLIENT_SECRET: z.string().optional(),
 
-    // ── Email (optional — absence disables verification mail, not the app) ───
-    // Resend is the default driver: free tier, and its shared onboarding@
-    // sender works with no domain set up, which matters for a demo where an
-    // examiner may register with their own address.
+    // ── Email (optional: absence disables verification mail, not the app) ────
+    // Three drivers, chosen by resolveDriver() in services/mailer.service.js.
+    // Gmail SMTP (MAIL_DRIVER=smtp) delivers to any address with only an app
+    // password. Resend's shared onboarding@ sender delivers only to the account
+    // owner until a domain is verified. Anything unusable falls back to console.
     MAIL_DRIVER: z.enum(['resend', 'smtp', 'console']).optional(),
     RESEND_API_KEY: z.string().optional(),
     SMTP_URL: z.string().optional(),
-    // The simple Gmail path — see smtpConfigured() in services/mailer.service.js.
+    // The simple Gmail path: see smtpConfigured() in services/mailer.service.js.
     GMAIL_USER: z.string().optional(),
     GMAIL_APP_PASSWORD: z.string().optional(),
     SMTP_HOST: z.string().optional(),
@@ -106,7 +119,30 @@ export const envSchema = z
     // instead of creating real services in a real Render account.
     RENDER_API_BASE: z.string().url().optional(),
 
-    // ── Egress guard (Phase 4) ───────────────────────────────────────────────
+    // ── Logging ──────────────────────────────────────────────────────────────
+    // Read directly via process.env in lib/logger.js (mcp/stdio.js overwrites it
+    // to 'silent' before the logger is imported, so it cannot come from `env`).
+    // Declared here purely so an invalid level fails validation with a readable
+    // message instead of throwing from inside pino at boot.
+    LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'silent']).optional(),
+
+    // ── Deployment mode ──────────────────────────────────────────────────────
+    // HOSTED=true means this server is a shared, multi-user deployment (the
+    // public site) rather than a copy someone runs on their own machine. A
+    // remote user's "project folder" lives on THEIR laptop, which this server
+    // cannot see, so local-filesystem project roots are refused: they would
+    // either error confusingly or, worse, let a remote user point discovery at
+    // the server's own files (its .env holds every secret). Hosted users assess
+    // a deployed URL or a public GitHub repo instead. Defaults false so a local
+    // self-hosted run keeps the folder workflow.
+    HOSTED: boolFromString,
+
+    // The interface the HTTP server binds. Unset binds all interfaces (fine for
+    // local dev). Behind a reverse proxy set HOST=127.0.0.1 so the app is only
+    // reachable through the proxy, never directly, even if the firewall slips.
+    HOST: z.string().optional(),
+
+    // ── Egress guard ─────────────────────────────────────────────────────────
     EGRESS_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
     EGRESS_MAX_BYTES: z.coerce.number().int().positive().default(5_242_880),
     EGRESS_RPS_PER_HOST: z.coerce.number().int().positive().default(5),
@@ -129,8 +165,6 @@ export const OPTIONAL_FEATURE_VARS = {
   GOOGLE_CLIENT_SECRET: 'Google OAuth sign-in',
   GROQ_API_KEY: 'Groq LLM provider',
   BEDROCK_MODEL_ID: 'Bedrock LLM provider',
-  AWS_S3_BUCKET: 'S3 spec & artifact storage',
-  AWS_SECRETS_ID: 'Secrets Manager',
   RENDER_API_KEY: 'Deployment agent',
   RESEND_API_KEY: 'Verification email',
   GMAIL_APP_PASSWORD: 'Verification email over Gmail SMTP',
@@ -141,7 +175,7 @@ export const OPTIONAL_FEATURE_VARS = {
  *
  * `mode: 'any'` matters. The previous version derived this list per VARIABLE,
  * so a server sending verification mail perfectly well through Gmail SMTP was
- * announced at boot as "Disabled: Verification email" — purely because
+ * announced at boot as "Disabled: Verification email": purely because
  * RESEND_API_KEY happened to be absent. Telling an operator a working feature
  * is off is the same class of mistake as the LLM chain silently resolving to a
  * provider nobody chose: the startup output has to describe reality.
@@ -150,8 +184,6 @@ export const OPTIONAL_FEATURES = [
   { name: 'Google OAuth sign-in', mode: 'all', requires: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'] },
   { name: 'Groq LLM provider', mode: 'all', requires: ['GROQ_API_KEY'] },
   { name: 'Bedrock LLM provider', mode: 'all', requires: ['BEDROCK_MODEL_ID'] },
-  { name: 'S3 spec & artifact storage', mode: 'all', requires: ['AWS_S3_BUCKET'] },
-  { name: 'Secrets Manager', mode: 'all', requires: ['AWS_SECRETS_ID'] },
   { name: 'Deployment agent', mode: 'all', requires: ['RENDER_API_KEY'] },
   // Any ONE of three drivers is enough to send mail.
   { name: 'Verification email', mode: 'any', requires: ['RESEND_API_KEY', 'GMAIL_APP_PASSWORD', 'SMTP_URL'] },
@@ -168,7 +200,7 @@ export function disabledFeatures(source = process.env) {
 }
 
 const SECRET_KEYS = new Set([
-  'JWT_SECRET', 'MONGO_URI', 'GROQ_API_KEY',
+  'JWT_SECRET', 'ENCRYPTION_KEY', 'MONGO_URI', 'GROQ_API_KEY',
   'GOOGLE_CLIENT_SECRET', 'GOOGLE_CLIENT_ID', 'RENDER_API_KEY',
   'RESEND_API_KEY', 'SMTP_URL', 'GMAIL_APP_PASSWORD',
 ]);
@@ -187,7 +219,12 @@ export function maskValue(key, value) {
  * failure paths without killing the test runner.
  */
 export function parseEnv(source = process.env) {
-  const result = envSchema.safeParse(source);
+  // A blank value (`KEY=` in a .env file) means unset. dotenv reads it as an
+  // empty string, which would fail every enum and URL field and skip every
+  // default, so copying .env.example and filling in only the required values
+  // would not boot.
+  const present = Object.fromEntries(Object.entries(source).filter(([, v]) => v !== ''));
+  const result = envSchema.safeParse(present);
   return result.success
     ? { ok: true, env: result.data, issues: [] }
     : { ok: false, env: null, issues: result.error.issues };
@@ -248,27 +285,28 @@ export function formatEnvTable(source = process.env, parsed = null) {
  * the two cannot drift apart silently.
  */
 export const ENV_KEYS = [
-  'NODE_ENV', 'PORT', 'MONGO_URI', 'JWT_SECRET', 'CORS_ORIGIN',
+  'NODE_ENV', 'PORT', 'MONGO_URI', 'JWT_SECRET', 'ENCRYPTION_KEY', 'CORS_ORIGIN',
   'APP_BASE_URL', 'API_BASE_URL', 'GROQ_API_KEY',
   'GROQ_MODEL', 'GROQ_MODEL_EXPLAIN', 'BEDROCK_MODEL_EXPLAIN',
   'LLM_PRIMARY', 'LLM_FALLBACK',
-  'AWS_REGION', 'AWS_S3_BUCKET', 'AWS_SECRETS_ID', 'BEDROCK_MODEL_ID',
+  'AWS_REGION', 'BEDROCK_MODEL_ID',
   'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET',
   'MAIL_DRIVER', 'RESEND_API_KEY', 'SMTP_URL', 'MAIL_FROM',
   'GMAIL_USER', 'GMAIL_APP_PASSWORD', 'SMTP_HOST', 'SMTP_PORT',
-  'RENDER_API_KEY', 'RENDER_API_BASE', 'EGRESS_TIMEOUT_MS', 'EGRESS_MAX_BYTES',
+  'RENDER_API_KEY', 'RENDER_API_BASE', 'LOG_LEVEL', 'HOSTED', 'HOST',
+  'EGRESS_TIMEOUT_MS', 'EGRESS_MAX_BYTES',
   'EGRESS_RPS_PER_HOST', 'ALLOW_PRIVATE_TARGETS',
 ];
 
 /**
  * Boot-time load. Prints the table, then exits non-zero if validation failed.
- * Called by index.js only — app.js imports the already-validated config.
+ * Called by index.js only: app.js imports the already-validated config.
  */
 export function loadEnv({ exit = true, log = console } = {}) {
   loadDotenv();
   const result = parseEnv(process.env);
 
-  log.info?.('\nAGENTIQ — environment');
+  log.info?.('\nAGENTIQ: environment');
   for (const line of formatEnvTable(process.env, result.env)) log.info?.(line);
 
   const disabled = disabledFeatures(process.env);

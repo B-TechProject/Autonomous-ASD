@@ -1,6 +1,6 @@
 /**
  * User migration, exercised against a scratch in-memory database seeded with
- * realistic Sem 6 data — including the awkward case the old code allowed:
+ * realistic legacy data, including the awkward case the old schema allowed:
  * the same person present in both `users` and `gusers`.
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
@@ -25,10 +25,10 @@ beforeEach(async () => {
   await db.collection('gusers').deleteMany({});
 });
 
-/** Seeds the two legacy collections exactly as Sem 6 shaped them. */
+/** Seeds the two legacy collections exactly as the old schema shaped them. */
 async function seedLegacy() {
   const db = mongoose.connection.db;
-  const hash = await bcrypt.hash('old-password', 10); // Sem 6 used cost 10
+  const hash = await bcrypt.hash('old-password', 10); // legacy hashes used cost 10
   await db.collection('users').insertMany([
     { fullName: 'Local Only', email: 'local@example.com', password: hash, profilePicture: '', role: 'user' },
     { fullName: 'Both Ways', email: 'Both@Example.com', password: hash, profilePicture: '', role: 'admin' },
@@ -122,7 +122,7 @@ describe('applyMigration (end-to-end against a scratch DB)', () => {
     expect(String(after._id)).toBe(String(before._id));
   });
 
-  it('removes the Sem 6 field names once their values are copied across', async () => {
+  it('removes the legacy field names once their values are copied across', async () => {
     await seedLegacy();
     await runMigration();
     const raw = await mongoose.connection.db
@@ -134,7 +134,7 @@ describe('applyMigration (end-to-end against a scratch DB)', () => {
     expect(raw.passwordHash).toBeTypeOf('string');
   });
 
-  it('is idempotent — a second run changes nothing', async () => {
+  it('is idempotent: a second run changes nothing', async () => {
     await seedLegacy();
     await runMigration();
     const second = await runMigration();
@@ -172,7 +172,7 @@ describe('applyMigration (end-to-end against a scratch DB)', () => {
     user.linkProvider({ provider: 'google', providerId: '1179284', email: 'google@example.com' });
     await user.save();
 
-    // Upgraded in place — not appended as a duplicate provider.
+    // Upgraded in place, not appended as a duplicate provider.
     expect(user.authProviders).toHaveLength(1);
     expect(user.authProviders[0].providerId).toBe('1179284');
   });

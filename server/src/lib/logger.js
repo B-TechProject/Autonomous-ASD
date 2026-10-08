@@ -1,10 +1,10 @@
 /**
  * Structured logging with secret redaction.
  *
- * docs/02_TRD.md §14 sets a hard target of ZERO secrets in logs. Sem 6 violated
- * this in three places: two console.log calls printed raw JWTs, and ai.service.js
- * logged an API-key prefix on every call. Redaction is configured centrally here
- * so no individual call site has to remember.
+ * docs/02_TRD.md §14 sets a hard target of ZERO secrets in logs. The usual
+ * leaks are a console.log of a raw JWT or an API-key prefix logged on every
+ * call. Redaction is configured centrally here so no individual call site has
+ * to remember.
  */
 import pino from 'pino';
 import { env } from '../config/env.js';
@@ -43,7 +43,6 @@ export const REDACT_PATHS = [
   '*.JWT_SECRET',
   '*.MONGO_URI',
   '*.GROQ_API_KEY',
-  '*.GEMINI_API_KEY',
   '*.GOOGLE_CLIENT_SECRET',
   '*.RENDER_API_KEY',
 ];
@@ -51,8 +50,19 @@ export const REDACT_PATHS = [
 const isProd = env.NODE_ENV === 'production';
 const isTest = env.NODE_ENV === 'test';
 
+/**
+ * The pino level. `||`, not `??`: dotenv reads a blank `LOG_LEVEL=` as an empty
+ * string rather than leaving it unset, and pino throws on an empty level name,
+ * which crashes the server at boot. LOG_LEVEL is read from process.env directly
+ * (not from `env`) because mcp/stdio.js overwrites it before this module loads.
+ */
+export function resolveLogLevel(raw, { test = isTest, prod = isProd } = {}) {
+  if (test) return 'silent';
+  return raw || (prod ? 'info' : 'debug');
+}
+
 export const logger = pino({
-  level: isTest ? 'silent' : (process.env.LOG_LEVEL ?? (isProd ? 'info' : 'debug')),
+  level: resolveLogLevel(process.env.LOG_LEVEL),
   redact: { paths: REDACT_PATHS, censor: '[redacted]' },
   base: undefined, // drop pid/hostname noise
   timestamp: pino.stdTimeFunctions.isoTime,

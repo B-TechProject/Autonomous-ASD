@@ -1,5 +1,5 @@
 /**
- * PHASE 8 ACCEPTANCE. docs/01_PRD.md F3 and MASTER_PROMPT Phase 8:
+ * ACCEPTANCE CRITERIA, docs/01_PRD.md F3:
  *
  *   >= 5 of 6 families detected on vulnerable-api
  *   ZERO findings on hardened-api
@@ -70,7 +70,7 @@ beforeEach(async () => {
 
 /**
  * Different defects live at different endpoints, so a single-URL scan cannot
- * reach all six families — /admin/users has no injectable parameter and
+ * reach all eight families: /admin/users has no injectable parameter and
  * reflects nothing. A real scan covers the surface, and so does this one.
  *
  * `intendedPublic` reflects each route's ACTUAL intent, identically for both
@@ -82,6 +82,8 @@ const TARGETS = [
   { path: '/users/1', intendedPublic: true, why: 'SQLi via path segment' },
   { path: '/items?ownerId=1', intendedPublic: true, why: 'SQLi via query parameter' },
   { path: '/search?q=agentiq', intendedPublic: true, why: 'reflected XSS' },
+  { path: '/fetch?url=https://example.com/', intendedPublic: true, why: 'SSRF via url parameter' },
+  { path: '/go?next=/home', intendedPublic: true, why: 'open redirect via next parameter' },
   { path: '/admin/users', intendedPublic: false, why: 'privileged route' },
 ];
 
@@ -114,7 +116,7 @@ async function scanAll(baseUrl) {
 
 // ── RECALL ───────────────────────────────────────────────────────────────────
 
-describe('RECALL — vulnerable-api', () => {
+describe('RECALL: vulnerable-api', () => {
   let scan;
 
   beforeAll(async () => {
@@ -122,9 +124,9 @@ describe('RECALL — vulnerable-api', () => {
     scan = await scanAll(vulnUrl);
   }, 120_000);
 
-  it('detects at least 5 of the 6 families', () => {
+  it('detects at least 7 of the 8 families', () => {
     const detected = scan.families.filter((f) => f.findings.length > 0).map((f) => f.family);
-    expect(detected.length, `detected: ${detected.join(', ')}`).toBeGreaterThanOrEqual(5);
+    expect(detected.length, `detected: ${detected.join(', ')}`).toBeGreaterThanOrEqual(7);
   });
 
   it('detects SQL injection and names the database engine', () => {
@@ -135,6 +137,19 @@ describe('RECALL — vulnerable-api', () => {
 
   it('detects reflected XSS', () => {
     expect(scan.families.find((f) => f.family === 'xss').findings.length).toBeGreaterThan(0);
+  });
+
+  it('detects SSRF and rates the metadata leak critical', () => {
+    const ssrf = scan.families.find((f) => f.family === 'ssrf');
+    expect(ssrf.findings.length).toBeGreaterThan(0);
+    expect(ssrf.findings.some((f) => f.severity === 'critical')).toBe(true);
+    expect(ssrf.findings.some((f) => /metadata|credential/i.test(f.explanation))).toBe(true);
+  });
+
+  it('detects the open redirect and names the off-site destination', () => {
+    const redirect = scan.families.find((f) => f.family === 'redirect');
+    expect(redirect.findings.length).toBeGreaterThan(0);
+    expect(redirect.findings[0].signal).toMatch(/agentiq-redirect-probe\.example/);
   });
 
   it('detects broken authentication on the privileged route', () => {
@@ -176,9 +191,9 @@ describe('RECALL — vulnerable-api', () => {
   });
 });
 
-// ── PRECISION — the number that matters most ─────────────────────────────────
+// ── PRECISION: the number that matters most ──────────────────────────────────
 
-describe('PRECISION — hardened-api must produce ZERO findings', () => {
+describe('PRECISION: hardened-api must produce ZERO findings', () => {
   let scan;
 
   beforeAll(async () => {
@@ -195,13 +210,13 @@ describe('PRECISION — hardened-api must produce ZERO findings', () => {
     expect(scan.findings, `unexpected findings:\n  ${detail}`).toHaveLength(0);
   });
 
-  it('still RUNS all six families — clean is a result, not a skip', () => {
-    expect(scan.families).toHaveLength(6);
+  it('still RUNS all eight families: clean is a result, not a skip', () => {
+    expect(scan.families).toHaveLength(8);
     expect(scan.families.every((f) => f.findings.length === 0)).toBe(true);
   });
 
   it('attaches the honest disclaimer to a clean result', async () => {
-    // docs/03_App_Flow.md B2 — a clean scan is not a guarantee, and says so.
+    // docs/03_App_Flow.md B2: a clean scan is not a guarantee, and says so.
     const one = await runSecurityAgent({
       url: `${hardUrl}/users/1`, intendedPublic: true,
       headers: { authorization: `Bearer ${ADMIN_TOKEN}` },
@@ -211,12 +226,12 @@ describe('PRECISION — hardened-api must produce ZERO findings', () => {
   }, 60_000);
 });
 
-// ── BUG-2: the false positive from the Sem 6 report ──────────────────────────
+// ── intendedPublic: the auth false positive ──────────────────────────────────
 
-describe('BUG-2 — intendedPublic prevents the Sem 6 auth false positive', () => {
+describe('intendedPublic prevents the auth false positive on public APIs', () => {
   it('reports NOTHING on a public endpoint declared public', async () => {
-    // Sem 6 flagged every anonymous 200 as "Accessible without authentication",
-    // which is what Figure 3.7 shows firing on jsonplaceholder.
+    // The naive rule flags every anonymous 200 as "Accessible without
+    // authentication", which fires on every public API.
     const scan = await runSecurityAgent({
       url: `${vulnUrl}/users/1`, families: ['auth'], intendedPublic: true,
       runTool: runnerFor(vulnUrl), context: CTX,
@@ -255,11 +270,11 @@ describe('BUG-2 — intendedPublic prevents the Sem 6 auth false positive', () =
   });
 });
 
-// ── BUG-7: the fingerprints ──────────────────────────────────────────────────
+// ── Fingerprints ─────────────────────────────────────────────────────────────
 
-describe('BUG-7 — fingerprints work on JSON bodies, not just strings', () => {
+describe('fingerprints work on JSON bodies, not just strings', () => {
   it('finds a driver error nested inside a JSON object', () => {
-    // Sem 6 checked `typeof res.data === "string"` and missed every JSON API.
+    // A `typeof res.data === "string"` check misses every JSON API.
     const body = { error: { detail: 'SQLSTATE[42000]: Syntax error near "OR"' } };
     const hit = findDbError(body);
     expect(hit.found).toBe(true);
@@ -278,7 +293,7 @@ describe('BUG-7 — fingerprints work on JSON bodies, not just strings', () => {
   });
 
   it('does NOT fire on ordinary prose containing the word sql', () => {
-    // Sem 6's `.includes("sql")` flagged this.
+    // A naive `.includes("sql")` would flag this.
     expect(findDbError('No SQL knowledge is required to use this API.').found).toBe(false);
     expect(findDbError({ message: 'Learn SQL basics here' }).found).toBe(false);
   });
@@ -288,7 +303,7 @@ describe('BUG-7 — fingerprints work on JSON bodies, not just strings', () => {
   });
 });
 
-describe('payloads are non-destructive — a hard ethical boundary', () => {
+describe('payloads are non-destructive: a hard ethical boundary', () => {
   it('no SQLi payload contains a destructive keyword', () => {
     for (const p of SQLI_PAYLOADS) {
       expect(DESTRUCTIVE.test(p.value), `${p.value} must be read-only`).toBe(false);
@@ -298,7 +313,7 @@ describe('payloads are non-destructive — a hard ethical boundary', () => {
 
 // ── Baseline differential ────────────────────────────────────────────────────
 
-describe('baseline differential — kills "any 500 = SQLi"', () => {
+describe('baseline differential: kills "any 500 = SQLi"', () => {
   it('an endpoint already 500ing on benign input yields NO claim', async () => {
     const b = captureBaseline({ status: 500, body: 'boom', headers: {}, durationMs: 10 });
     expect(baselineIsBroken(b)).toBe(true);
@@ -307,7 +322,7 @@ describe('baseline differential — kills "any 500 = SQLi"', () => {
   it('a status change alone is material; a length change alone is not', () => {
     const baseline = captureBaseline({ status: 200, body: 'x'.repeat(1000), headers: { 'content-type': 'application/json' }, durationMs: 50 });
     const longer = compare(baseline, { status: 200, body: 'x'.repeat(1400), headers: { 'content-type': 'application/json' }, durationMs: 55 });
-    // Reflection naturally lengthens a body — that must not be a finding.
+    // Reflection naturally lengthens a body: that must not be a finding.
     expect(longer.material).toBe(false);
 
     const errored = compare(baseline, { status: 500, body: 'err', headers: { 'content-type': 'application/json' }, durationMs: 60 });
@@ -380,7 +395,9 @@ describe('summary', () => {
     ])).toEqual({ critical: 1, high: 2, medium: 0, low: 1 });
   });
 
-  it('declares all six families', () => {
-    expect(FAMILIES.map((f) => f.key)).toEqual(['sqli', 'xss', 'auth', 'cors', 'headers', 'rate']);
+  it('declares all eight families', () => {
+    expect(FAMILIES.map((f) => f.key)).toEqual(
+      ['sqli', 'xss', 'ssrf', 'redirect', 'auth', 'cors', 'headers', 'rate'],
+    );
   });
 });
